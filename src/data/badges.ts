@@ -8,41 +8,113 @@ export interface ProgressCounters {
   games: number;
 }
 
+/** Okuma Atölyesi, kahraman ve azim istatistikleri (rozetler ve günlük görevler için) */
+export interface ExtraProgress {
+  /** Okuduğunu anlama soruları tamamlanan hikâye sayısı (tekrarlar dahil) */
+  storiesDone: number;
+  /** Bitirilen farklı hikâyeler */
+  storyIds: string[];
+  listeningDone: number;
+  /** Hatasız tamamlanan dinlediğini anlama sayısı */
+  listeningPerfect: number;
+  /** Kelime merdiveni + ritmik okuma çalışmaları */
+  fluencyDone: number;
+  /** Kahraman → güç kullanım sayısı */
+  powerUses: Record<string, number>;
+  /** Oyunlarda en uzun doğru serisi */
+  bestStreak: number;
+  /** Hata Kumbarası'nda öğrenilip temizlenen kelime sayısı */
+  weakCleared: number;
+  /** En az bir bölümüne başlanan oyunlar */
+  gamesPlayed: string[];
+  /** Hata Kumbarası: kelime → üst üste doğru sayısı */
+  kumbara: Record<string, number>;
+}
+
+export const DEFAULT_EXTRA: ExtraProgress = {
+  storiesDone: 0,
+  storyIds: [],
+  listeningDone: 0,
+  listeningPerfect: 0,
+  fluencyDone: 0,
+  powerUses: {},
+  bestStreak: 0,
+  weakCleared: 0,
+  gamesPlayed: [],
+  kumbara: {},
+};
+
 export interface BadgeCtx {
   stars: number;
   streak: number;
   counters: ProgressCounters;
   currentLetter: string;
+  extra: ExtraProgress;
+  /** Oyun → bölüm yıldızları */
+  stages: Partial<Record<string, number[]>>;
 }
+
+export type BadgeCategory = 'genel' | 'okuma' | 'oyun' | 'kahraman';
+
+export const BADGE_CATEGORIES: { id: BadgeCategory; title: string; emoji: string; colors: [string, string] }[] = [
+  { id: 'genel', title: 'Genel Başarılar', emoji: '⭐', colors: ['#f59e0b', '#fde68a'] },
+  { id: 'okuma', title: 'Okuma & Anlama', emoji: '📚', colors: ['#0ea5e9', '#bae6fd'] },
+  { id: 'oyun', title: 'Oyun Ustası', emoji: '🎮', colors: ['#10b981', '#a7f3d0'] },
+  { id: 'kahraman', title: 'Kahraman & Azim', emoji: '🦸', colors: ['#8b5cf6', '#ddd6fe'] },
+];
 
 export interface BadgeDef {
   id: string;
   emoji: string;
   title: string;
   description: string;
+  category: BadgeCategory;
   earned: (c: BadgeCtx) => boolean;
 }
 
 const letterIndex = (c: BadgeCtx) => LETTER_ORDER.indexOf(c.currentLetter);
+const stageDone = (c: BadgeCtx, game: string, n: number) => (c.stages[game]?.[n - 1] ?? 0) > 0;
+
+/** 8 oyun: macera haritalı oyunların kimlikleri (rozet koşulları için) */
+export const ALL_STAGE_GAMES = ['araba', 'balon', 'roket', 'drone', 'tren', 'sifre', 'av', 'ikiz'];
 
 export const BADGES: BadgeDef[] = [
-  { id: 'ilk-yildiz', emoji: '⭐', title: 'İlk Yıldız', description: 'İlk yıldızını kazandın!', earned: (c) => c.stars >= 1 },
-  { id: 'yildiz-25', emoji: '🌟', title: 'Yıldız Avcısı', description: '25 yıldız topladın.', earned: (c) => c.stars >= 25 },
-  { id: 'yildiz-100', emoji: '💫', title: 'Gökyüzü', description: '100 yıldız topladın.', earned: (c) => c.stars >= 100 },
-  { id: 'seri-3', emoji: '🔥', title: '3 Gün Seri', description: '3 gün üst üste çalıştın.', earned: (c) => c.streak >= 3 },
-  { id: 'seri-7', emoji: '🏅', title: 'Haftanın Yıldızı', description: '7 gün üst üste çalıştın.', earned: (c) => c.streak >= 7 },
-  { id: 'hece-10', emoji: '🔤', title: 'Hece Kaşifi', description: '10 hece dinledin.', earned: (c) => c.counters.syllables >= 10 },
-  { id: 'kalem-1', emoji: '✏️', title: 'Minik Kalem', description: 'İlk harfini yazdın.', earned: (c) => c.counters.tracing >= 1 },
-  { id: 'kalem-20', emoji: '🖍️', title: 'Usta Kalem', description: '20 harf yazdın.', earned: (c) => c.counters.tracing >= 20 },
-  { id: 'okur-5', emoji: '📖', title: 'Okuyucu', description: '5 kez doğru okudun.', earned: (c) => c.counters.reading >= 5 },
-  { id: 'okur-25', emoji: '📚', title: 'Kitap Kurdu', description: '25 kez doğru okudun.', earned: (c) => c.counters.reading >= 25 },
-  { id: 'oyun-10', emoji: '🎮', title: 'Oyun Ustası', description: '10 oyun turu tamamladın.', earned: (c) => c.counters.games >= 10 },
-  { id: 'dikte-3', emoji: '📝', title: 'Dikte Kahramanı', description: '3 dikte çalışması yaptın.', earned: (c) => c.counters.dictation >= 3 },
+  // ---- Mevcut 17 rozet (kimlikleri değişmedi: kazanılmış rozetler korunur)
+  { id: 'ilk-yildiz', category: 'genel', emoji: '⭐', title: 'İlk Yıldız', description: 'İlk yıldızını kazandın!', earned: (c) => c.stars >= 1 },
+  { id: 'yildiz-25', category: 'genel', emoji: '🌟', title: 'Yıldız Avcısı', description: '25 yıldız topladın.', earned: (c) => c.stars >= 25 },
+  { id: 'yildiz-100', category: 'genel', emoji: '💫', title: 'Gökyüzü', description: '100 yıldız topladın.', earned: (c) => c.stars >= 100 },
+  { id: 'seri-3', category: 'kahraman', emoji: '🔥', title: '3 Gün Seri', description: '3 gün üst üste çalıştın.', earned: (c) => c.streak >= 3 },
+  { id: 'seri-7', category: 'kahraman', emoji: '🏅', title: 'Haftanın Yıldızı', description: '7 gün üst üste çalıştın.', earned: (c) => c.streak >= 7 },
+  { id: 'hece-10', category: 'okuma', emoji: '🔤', title: 'Hece Kaşifi', description: '10 hece dinledin.', earned: (c) => c.counters.syllables >= 10 },
+  { id: 'kalem-1', category: 'genel', emoji: '✏️', title: 'Minik Kalem', description: 'İlk harfini yazdın.', earned: (c) => c.counters.tracing >= 1 },
+  { id: 'kalem-20', category: 'genel', emoji: '🖍️', title: 'Usta Kalem', description: '20 harf yazdın.', earned: (c) => c.counters.tracing >= 20 },
+  { id: 'okur-5', category: 'okuma', emoji: '📖', title: 'Okuyucu', description: '5 kez doğru okudun.', earned: (c) => c.counters.reading >= 5 },
+  { id: 'okur-25', category: 'okuma', emoji: '📚', title: 'Kitap Kurdu', description: '25 kez doğru okudun.', earned: (c) => c.counters.reading >= 25 },
+  { id: 'oyun-10', category: 'oyun', emoji: '🎮', title: 'Oyun Ustası', description: '10 oyun turu tamamladın.', earned: (c) => c.counters.games >= 10 },
+  { id: 'dikte-3', category: 'okuma', emoji: '📝', title: 'Dikte Kahramanı', description: '3 dikte çalışması yaptın.', earned: (c) => c.counters.dictation >= 3 },
   ...LETTER_GROUPS.map<BadgeDef>((g) => ({
     id: `grup-${g.id}`,
+    category: 'genel',
     emoji: ['🍎', '🍊', '🍀', '💎', '👑'][g.id - 1],
     title: `${g.title} Tamam`,
     description: `${g.letters.join(', ')} harflerini öğrendin.`,
     earned: (c) => letterIndex(c) >= LETTER_ORDER.indexOf(g.letters[g.letters.length - 1]),
   })),
+
+  // ---- Yeni 15 rozet
+  { id: 'hikaye-5', category: 'okuma', emoji: '🧭', title: 'Hikâye Kaşifi', description: '5 kısa hikâyeyi ve okuduğunu anlama sorularını tamamladın.', earned: (c) => c.extra.storiesDone >= 5 },
+  { id: 'hikaye-15', category: 'okuma', emoji: '🐛', title: 'Kitap Kurtçuğu', description: 'Toplam 15 hikâye bitirdin.', earned: (c) => c.extra.storiesDone >= 15 },
+  { id: 'dikkatli-kulak', category: 'okuma', emoji: '👂', title: 'Dikkatli Kulak', description: '5 dinlediğini anlama etkinliğini hatasız tamamladın.', earned: (c) => c.extra.listeningPerfect >= 5 },
+  { id: 'akici-okur', category: 'okuma', emoji: '🐆', title: 'Akıcı Okur', description: 'Akıcı Okuma ve Kelime Merdiveni’nde 10 çalışma tamamladın.', earned: (c) => c.extra.fluencyDone >= 10 },
+  { id: 'tren-makinisti', category: 'oyun', emoji: '🚂', title: 'Tren Makinisti', description: 'Hece Treni’nde 5. bölümü tamamladın.', earned: (c) => stageDone(c, 'tren', 5) },
+  { id: 'sifre-kirici', category: 'oyun', emoji: '🔐', title: 'Şifre Kırıcı', description: 'Gizli Sandık Şifresi’nde 5. bölümü tamamladın.', earned: (c) => stageDone(c, 'sifre', 5) },
+  { id: 'hizli-goz', category: 'oyun', emoji: '👁️', title: 'Hızlı Göz', description: 'Kelime Avı’nda 5. bölümü tamamladın.', earned: (c) => stageDone(c, 'av', 5) },
+  { id: 'eslestirme-ustasi', category: 'oyun', emoji: '🔗', title: 'Eşleştirme Ustası', description: 'İkiz Kelime oyununda 5. bölümü tamamladın.', earned: (c) => stageDone(c, 'ikiz', 5) },
+  { id: 'oyun-koleksiyoneri', category: 'oyun', emoji: '🎲', title: 'Oyun Koleksiyoneri', description: '8 oyunun tamamını en az 1 kez oynadın.', earned: (c) => ALL_STAGE_GAMES.every((g) => c.extra.gamesPlayed.includes(g)) },
+  { id: 'tam-yildiz', category: 'oyun', emoji: '🏆', title: 'Tam Yıldız Şampiyonu', description: 'Bir oyunda 10 bölümün tamamını 3 yıldızla bitirdin.', earned: (c) => Object.values(c.stages).some((a) => !!a && a.length >= 10 && a.slice(0, 10).every((v) => v >= 3)) },
+  { id: 'super-combo', category: 'oyun', emoji: '⚡', title: 'Süper Combo', description: 'Oyunlarda üst üste 10 doğru cevap serisi yaptın.', earned: (c) => c.extra.bestStreak >= 10 },
+  { id: 'zaman-okcusu', category: 'kahraman', emoji: '🏹', title: 'Zaman Okçusu İskender', description: 'İskender’in özel gücünü 10 kez kullandın.', earned: (c) => (c.extra.powerUses.iskender ?? 0) >= 10 },
+  { id: 'kirlangic-uzman', category: 'kahraman', emoji: '🛸', title: 'Kırlangıç Teknoloji Uzmanı', description: 'Yiğit’in drone taramasını 10 kez kullandın.', earned: (c) => (c.extra.powerUses.yigit ?? 0) >= 10 },
+  { id: 'hata-avcisi', category: 'kahraman', emoji: '🐷', title: 'Hata Avcısı', description: 'Hata Kumbarası’ndaki 10 zor kelimeyi öğrenerek temizledin.', earned: (c) => c.extra.weakCleared >= 10 },
+  { id: 'efsane-okur', category: 'genel', emoji: '👑', title: 'Efsane Okur', description: 'Toplam 1000 yıldıza ulaştın.', earned: (c) => c.stars >= 1000 },
 ];

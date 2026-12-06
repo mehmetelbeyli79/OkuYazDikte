@@ -1,5 +1,6 @@
 import { useApp } from '../context/AppContext';
-import { BADGES } from '../data/badges';
+import { BADGES, BADGE_CATEGORIES } from '../data/badges';
+import { BadgeMedal } from '../components/BadgeMedal';
 import { TopBar } from '../components/TopBar';
 import { useSpeakOnMount } from '../hooks/useSpeakOnMount';
 import { speak } from '../lib/speech';
@@ -18,6 +19,11 @@ export function Badges() {
     { label: 'Yazılan harf', value: progress.counters.tracing, emoji: '✏️' },
     { label: 'Doğru okuma', value: progress.counters.reading, emoji: '🎤' },
     { label: 'Dikte', value: progress.counters.dictation, emoji: '📝' },
+    { label: 'Hikâye', value: progress.extra.storiesDone, emoji: '📖' },
+    { label: 'Dinleme', value: progress.extra.listeningDone, emoji: '🎧' },
+    { label: 'Akıcı okuma', value: progress.extra.fluencyDone, emoji: '🐆' },
+    { label: 'En uzun seri', value: progress.extra.bestStreak, emoji: '⚡' },
+    { label: 'Kumbaradan', value: progress.extra.weakCleared, emoji: '🐷' },
   ];
 
   return (
@@ -36,23 +42,44 @@ export function Badges() {
         <RankCard stars={progress.stars} />
         <RankShowcase stars={progress.stars} />
 
-        <h2 className="pt-2 text-2xl font-bold text-slate-700">🏅 Rozetlerim</h2>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {BADGES.map((b) => {
-            const earned = progress.badges.includes(b.id);
-            return (
-              <button
-                key={b.id}
-                onClick={() => void speak(earned ? `${b.title}. ${b.description}` : 'Bu rozet henüz kilitli. Çalışmaya devam et, onu da kazanacaksın!')}
-                className={`card flex flex-col items-center gap-1 text-center transition active:scale-95 ${earned ? 'ring-4 ring-amber-300' : 'opacity-50 grayscale'}`}
-              >
-                <span className="text-5xl">{b.emoji}</span>
-                <span className="text-lg font-bold">{b.title}</span>
-                <span className="text-sm text-slate-500">{b.description}</span>
-              </button>
-            );
-          })}
-        </div>
+        <h2 className="pt-2 text-2xl font-bold text-slate-700">
+          🏅 Rozet Koleksiyonum <span className="text-lg text-slate-400">({BADGES.filter((b) => progress.badges.includes(b.id)).length} / {BADGES.length})</span>
+        </h2>
+        {BADGE_CATEGORIES.map((cat) => {
+          const list = BADGES.filter((b) => b.category === cat.id);
+          const got = list.filter((b) => progress.badges.includes(b.id)).length;
+          return (
+            <section key={cat.id} aria-label={cat.title} data-badge-category={cat.id}>
+              <h3 className="mb-2 flex items-center gap-2 text-xl font-bold" style={{ color: cat.colors[0] }}>
+                <span className="grid h-9 w-9 place-items-center rounded-full text-xl" style={{ background: cat.colors[1] }}>
+                  {cat.emoji}
+                </span>
+                {cat.title}
+                <span className="rounded-full px-2 text-sm text-white" style={{ background: cat.colors[0] }}>
+                  {got}/{list.length}
+                </span>
+              </h3>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                {list.map((b) => {
+                  const earned = progress.badges.includes(b.id);
+                  return (
+                    <button
+                      key={b.id}
+                      data-badge={b.id}
+                      data-earned={earned ? '1' : '0'}
+                      onClick={() => void speak(earned ? `${b.title}. ${b.description}` : `${b.title} rozeti henüz kilitli. Çalışmaya devam et, onu da kazanacaksın!`)}
+                      className={`card flex flex-col items-center gap-1 text-center transition active:scale-95 ${earned ? 'ring-4 ring-amber-300' : 'opacity-70'}`}
+                    >
+                      <BadgeMedal badge={b} locked={!earned} size={80} />
+                      <span className={`text-lg font-bold leading-tight ${earned ? '' : 'text-slate-500'}`}>{b.title}</span>
+                      <span className="text-sm text-slate-500">{b.description}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
       </div>
     </>
   );

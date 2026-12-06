@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { speak } from '../lib/speech';
 import { confettiBurst } from '../lib/celebrate';
+import { BadgeMedal } from './BadgeMedal';
 
 export function BadgeToast() {
   const { newBadges, dismissBadges, rankUp } = useApp();
@@ -22,7 +23,7 @@ export function BadgeToast() {
       onClick={dismissBadges}
       className="fixed inset-x-0 top-20 z-50 mx-auto flex w-fit max-w-[90vw] animate-bounce-in items-center gap-3 rounded-3xl bg-white px-6 py-4 shadow-2xl ring-4 ring-amber-300"
     >
-      <span className="text-5xl">{badge.emoji}</span>
+      <BadgeMedal badge={badge} size={64} />
       <span className="text-left">
         <span className="block text-sm font-bold text-amber-600">YENİ ROZET!</span>
         <span className="block text-2xl font-bold text-slate-800">{badge.title}</span>

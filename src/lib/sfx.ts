@@ -173,6 +173,36 @@ export const sfx = {
       tone(f / 2, t, d, { type: 'triangle', vol: 0.2 });
     }
   },
+  /** Tren düdüğü: iki tonlu akor "düüüt-düt" + buhar */
+  whistle() {
+    const chord = [523.25, 659.25, 783.99];
+    for (const [t, d] of [[0, 0.55], [0.65, 0.9]] as const) chord.forEach((f) => tone(f, t, d, { type: 'sawtooth', vol: 0.07 }));
+    noise(0, 1.5, { from: 3000, to: 1200, vol: 0.12, type: 'highpass' });
+  },
+  /** Vagon bağlanma "çat" */
+  couple() {
+    tone(180, 0, 0.08, { type: 'square', vol: 0.25, slideTo: 90 });
+    noise(0, 0.07, { from: 1800, vol: 0.4 });
+  },
+  /** Kilit çarkı tıkırtısı */
+  click() {
+    tone(1800, 0, 0.03, { type: 'square', vol: 0.12 });
+  },
+  /** Kilit açıldı: mekanik "klak" + parıltı */
+  unlock() {
+    tone(220, 0, 0.1, { type: 'square', vol: 0.3, slideTo: 110 });
+    noise(0.02, 0.12, { from: 1500, vol: 0.4 });
+    [NOTE.C6, NOTE.E6, NOTE.G5 * 2].forEach((f, i) => tone(f, 0.2 + i * 0.08, 0.35, { type: 'sine', vol: 0.22 }));
+  },
+  /** Süre azalıyor: hafif tik */
+  tick() {
+    tone(1000, 0, 0.04, { type: 'sine', vol: 0.18 });
+  },
+  /** Enerji bağı: yükselen elektrik vızıltısı */
+  link() {
+    tone(300, 0, 0.35, { type: 'sawtooth', slideTo: 1200, vol: 0.1 });
+    tone(NOTE.G5, 0.25, 0.25, { type: 'triangle', vol: 0.3 });
+  },
   /** Satın alma: kasa "çiling" */
   purchase() {
     [NOTE.E6, NOTE.G5 * 2, NOTE.C6 * 2].forEach((f, i) => tone(f, i * 0.07, 0.25, { type: 'sine', vol: 0.25 }));

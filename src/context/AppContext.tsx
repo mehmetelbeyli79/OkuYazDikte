@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { lettersUpTo } from '../data/mebCurriculum';
-import { BADGES, type BadgeDef, type ProgressCounters } from '../data/badges';
+import { BADGES, DEFAULT_EXTRA, type BadgeDef, type ExtraProgress, type ProgressCounters } from '../data/badges';
+import { DAILY_CHEST_STARS, dailyDone, pickDailyTasks, type DailyKind, type DailyState } from '../data/dailyTasks';
 import { HERO_RANKS, rankIndexFor, type HeroRank } from '../data/heroRanks';
 import { DEFAULT_HERO_ID } from '../data/heroes';
 import { FREE_ITEMS, itemById, type ShopSlot } from '../data/shopItems';
@@ -53,6 +54,10 @@ export interface Progress {
   counters: ProgressCounters;
   practice: Record<string, PracticeStat>;
   game: GameProgress;
+  /** Okuma Atölyesi, kahraman ve azim istatistikleri */
+  extra: ExtraProgress;
+  /** Günlük 3 görev */
+  daily: DailyState;
 }
 
 const DEFAULT_GAME: GameProgress = {
@@ -65,7 +70,7 @@ const DEFAULT_GAME: GameProgress = {
 };
 
 interface PersistedState {
-  version: 4;
+  version: 5;
   settings: Settings;
   progress: Progress;
 }
@@ -73,7 +78,7 @@ interface PersistedState {
 const STORAGE_KEY = 'okuyaz:v1';
 
 const DEFAULT_STATE: PersistedState = {
-  version: 4,
+  version: 5,
   settings: {
     childName: '',
     currentLetter: 'l',
@@ -92,6 +97,8 @@ const DEFAULT_STATE: PersistedState = {
     counters: { tracing: 0, reading: 0, dictation: 0, syllables: 0, games: 0 },
     practice: {},
     game: DEFAULT_GAME,
+    extra: DEFAULT_EXTRA,
+    daily: { date: '', tasks: [], counts: {}, chestOpened: false },
   },
 };
 
@@ -120,8 +127,23 @@ function load(): PersistedState {
       equipped: { ...g?.equipped },
       weakSyllables: { ...g?.weakSyllables },
     };
+    // v4 → v5: Okuma Atölyesi istatistikleri ve günlük görevler
+    const x = parsed.progress?.extra;
+    const extra: ExtraProgress = {
+      ...DEFAULT_EXTRA,
+      ...x,
+      storyIds: Array.isArray(x?.storyIds) ? x.storyIds : [],
+      gamesPlayed: Array.isArray(x?.gamesPlayed) ? x.gamesPlayed : [],
+      powerUses: { ...x?.powerUses },
+      kumbara: { ...x?.kumbara },
+    };
+    const d = parsed.progress?.daily;
+    const daily: DailyState =
+      d && typeof d.date === 'string' && Array.isArray(d.tasks)
+        ? { date: d.date, tasks: d.tasks, counts: { ...d.counts }, chestOpened: !!d.chestOpened }
+        : DEFAULT_STATE.progress.daily;
     return {
-      version: 4,
+      version: 5,
       settings,
       progress: {
         ...DEFAULT_STATE.progress,
@@ -129,6 +151,8 @@ function load(): PersistedState {
         counters: { ...DEFAULT_STATE.progress.counters, ...parsed.progress?.counters },
         practice: { ...parsed.progress?.practice },
         game,
+        extra,
+        daily,
       },
     };
   } catch {
@@ -173,9 +197,27 @@ function touchStreak(p: Progress): Progress {
   return { ...p, lastActiveDate: t, streak: gap === 1 ? p.streak + 1 : 1 };
 }
 
+/** Bugünün görev kaydı (gün değiştiyse yeni 3 görev) */
+function ensureDaily(p: Progress): Progress {
+  const t = today();
+  if (p.daily.date === t) return p;
+  return { ...p, daily: { date: t, tasks: pickDailyTasks(t, weakWords(p.practice).length > 0), counts: {}, chestOpened: false } };
+}
+
+/** Günlük görev sayacını artır */
+function bumpDaily(p: Progress, kind: DailyKind, n = 1): Progress {
+  const q = ensureDaily(p);
+  return { ...q, daily: { ...q.daily, counts: { ...q.daily.counts, [kind]: (q.daily.counts[kind] ?? 0) + n } } };
+}
+
+const COUNTER_DAILY: Partial<Record<keyof ProgressCounters, DailyKind>> = { tracing: 'yazi', reading: 'okuma', dictation: 'dikte' };
+
+/** Okuma Atölyesi etkinlikleri */
+export type ActivityKind = 'story' | 'listening' | 'fluency';
+
 /** Saf fonksiyon: kazanılan yeni rozetleri ilerlemeye ekler */
 function withBadges(p: Progress, s: Settings): Progress {
-  const ctx = { stars: p.stars, streak: p.streak, counters: p.counters, currentLetter: s.currentLetter };
+  const ctx = { stars: p.stars, streak: p.streak, counters: p.counters, currentLetter: s.currentLetter, extra: p.extra, stages: p.game.stages };
   const fresh = BADGES.filter((b) => !p.badges.includes(b.id) && b.earned(ctx));
   return fresh.length ? { ...p, badges: [...p.badges, ...fresh.map((b) => b.id)] } : p;
 }
@@ -195,6 +237,16 @@ interface AppContextValue {
   learned: string[];
   /** Zorlanılan kelimeler (öğrenilen harflerle sınırlı değildir; kullanırken filtrelenir) */
   weak: string[];
+  /** Okuma Atölyesi etkinliği bitti: yıldız + istatistik + günlük görev */
+  recordActivity: (kind: ActivityKind, opts: { stars: number; id?: string; perfect?: boolean }) => void;
+  /** Oyun istatistikleri: güç kullanımı, seri, oynanan oyun */
+  noteGame: (n: { power?: string; streak?: number; played?: GameId }) => void;
+  /** Hata Kumbarası denemesi; 3 üst üste doğru → temizlenir (+15 ⭐). Yeni seri ve temizlendi mi döner. */
+  kumbaraAttempt: (word: string, ok: boolean) => { streak: number; cleared: boolean };
+  /** Bugünün görevleri (gün değiştiyse sıfırlanmış hâli) */
+  daily: DailyState;
+  /** Günlük Sürpriz Sandık: 3 görev bittiyse +50 ⭐ */
+  openDailyChest: () => boolean;
   updateSettings: (patch: Partial<Settings>) => void;
   /** Etkinlik tamamlandı: yıldız ekler, sayaç artırır, seriyi ve rozetleri günceller */
   award: (stars: number, counter?: keyof ProgressCounters) => void;
@@ -264,6 +316,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       let p = touchStreak(s.progress);
       p = { ...p, stars: p.stars + Math.max(0, stars) };
       if (counter) p = { ...p, counters: { ...p.counters, [counter]: p.counters[counter] + 1 } };
+      const dk = counter && COUNTER_DAILY[counter];
+      if (dk) p = bumpDaily(p, dk);
       // Oyun yıldızları Yıldız Atölyesi'nde de harcanabilir (toplam/rütbe yıldızı düşmez)
       if (counter === 'games') p = { ...p, game: { ...p.game, spendableStars: p.game.spendableStars + Math.max(0, stars) } };
       return { ...s, progress: withBadges(p, s.settings) };
@@ -294,6 +348,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         counters: { ...p.counters, games: p.counters.games + 1 },
         game: { ...p.game, stages, spendableStars: p.game.spendableStars + Math.max(0, earned) },
       };
+      p = bumpDaily(p, 'oyun');
       return { ...s, progress: withBadges(p, s.settings) };
     });
   }, []);
@@ -341,12 +396,85 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const recordActivity = useCallback((kind: ActivityKind, opts: { stars: number; id?: string; perfect?: boolean }) => {
+    setState((s) => {
+      let p = touchStreak(s.progress);
+      const x = p.extra;
+      p = {
+        ...p,
+        stars: p.stars + Math.max(0, opts.stars),
+        extra:
+          kind === 'story'
+            ? { ...x, storiesDone: x.storiesDone + 1, storyIds: opts.id && !x.storyIds.includes(opts.id) ? [...x.storyIds, opts.id] : x.storyIds }
+            : kind === 'listening'
+              ? { ...x, listeningDone: x.listeningDone + 1, listeningPerfect: x.listeningPerfect + (opts.perfect ? 1 : 0) }
+              : { ...x, fluencyDone: x.fluencyDone + 1 },
+      };
+      p = bumpDaily(p, kind === 'story' ? 'hikaye' : kind === 'listening' ? 'dinle' : 'akici');
+      return { ...s, progress: withBadges(p, s.settings) };
+    });
+  }, []);
+
+  const noteGame = useCallback((n: { power?: string; streak?: number; played?: GameId }) => {
+    setState((s) => {
+      const x = s.progress.extra;
+      const next: ExtraProgress = {
+        ...x,
+        powerUses: n.power ? { ...x.powerUses, [n.power]: (x.powerUses[n.power] ?? 0) + 1 } : x.powerUses,
+        bestStreak: Math.max(x.bestStreak, n.streak ?? 0),
+        gamesPlayed: n.played && !x.gamesPlayed.includes(n.played) ? [...x.gamesPlayed, n.played] : x.gamesPlayed,
+      };
+      if (next.powerUses === x.powerUses && next.bestStreak === x.bestStreak && next.gamesPlayed === x.gamesPlayed) return s;
+      return { ...s, progress: withBadges({ ...s.progress, extra: next }, s.settings) };
+    });
+  }, []);
+
+  const kumbaraAttempt = useCallback((word: string, ok: boolean) => {
+    const cur = stateRef.current.progress.extra.kumbara[word] ?? 0;
+    const streak = ok ? cur + 1 : 0;
+    const cleared = streak >= 3;
+    setState((s) => {
+      let p = s.progress;
+      const kumbara = { ...p.extra.kumbara };
+      if (cleared) {
+        delete kumbara[word];
+        // Öğrenildi: başarı sayısı hatayı geçsin → zorlanılanlar listesinden düşer
+        const prev = p.practice[word] ?? { ok: 0, miss: 0, last: '' };
+        p = touchStreak(p);
+        p = {
+          ...p,
+          stars: p.stars + 15,
+          practice: { ...p.practice, [word]: { ok: Math.max(prev.ok, prev.miss) + 1, miss: prev.miss, last: today() } },
+          extra: { ...p.extra, kumbara, weakCleared: p.extra.weakCleared + 1 },
+        };
+      } else {
+        kumbara[word] = streak;
+        p = { ...p, extra: { ...p.extra, kumbara } };
+      }
+      if (ok) p = bumpDaily(p, 'kumbara');
+      return { ...s, progress: withBadges(p, s.settings) };
+    });
+    return { streak: cleared ? 3 : streak, cleared };
+  }, []);
+
+  const openDailyChest = useCallback(() => {
+    const d = ensureDaily(stateRef.current.progress).daily;
+    if (d.chestOpened || !dailyDone(d)) return false;
+    setState((s) => {
+      const p = ensureDaily(s.progress);
+      if (p.daily.chestOpened || !dailyDone(p.daily)) return s;
+      return { ...s, progress: withBadges({ ...p, stars: p.stars + DAILY_CHEST_STARS, daily: { ...p.daily, chestOpened: true } }, s.settings) };
+    });
+    return true;
+  }, []);
+
   const resetProgress = useCallback(() => {
     setState((s) => ({ ...s, progress: DEFAULT_STATE.progress }));
   }, []);
 
   const learned = useMemo(() => lettersUpTo(state.settings.currentLetter), [state.settings.currentLetter]);
   const weak = useMemo(() => weakWords(state.progress.practice), [state.progress.practice]);
+  const daily = useMemo(() => ensureDaily(state.progress).daily, [state.progress]);
   const weakSyllables = useMemo(
     () =>
       Object.entries(state.progress.game.weakSyllables)
@@ -362,6 +490,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       progress: state.progress,
       learned,
       weak,
+      recordActivity,
+      noteGame,
+      kumbaraAttempt,
+      daily,
+      openDailyChest,
       updateSettings,
       award,
       recordPractice,
@@ -377,7 +510,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rankUp,
       dismissRankUp: () => setRankUp(null),
     }),
-    [state, learned, weak, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, rankUp],
+    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, rankUp],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

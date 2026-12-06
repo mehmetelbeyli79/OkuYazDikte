@@ -3,8 +3,8 @@
  * Bölüm 5 "Ara Görev", Bölüm 10 "Büyük Hazine Sandığı": daha uzun ve zor, ekstra bonus verir.
  */
 
-export type GameId = 'araba' | 'balon' | 'roket' | 'drone';
-export const GAME_IDS: GameId[] = ['araba', 'balon', 'roket', 'drone'];
+export type GameId = 'araba' | 'balon' | 'roket' | 'drone' | 'tren' | 'sifre' | 'av' | 'ikiz';
+export const GAME_IDS: GameId[] = ['araba', 'balon', 'roket', 'drone', 'tren', 'sifre', 'av', 'ikiz'];
 export const STAGE_COUNT = 10;
 export const MAX_HEARTS = 3;
 

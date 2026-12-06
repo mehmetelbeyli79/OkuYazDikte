@@ -177,7 +177,7 @@ interface ArrowShotState {
 }
 
 function StageRun({ game, emoji, color, n, instruction, Game, onWin, onLose, onMap }: RunProps) {
-  const { progress, completeStage, recordPractice, recordSyllable, settings } = useApp();
+  const { progress, completeStage, recordPractice, recordSyllable, settings, noteGame } = useApp();
   const config = useMemo(() => stageConfig(n), [n]);
   const hero = heroById(progress.game.heroId);
   const prevBest = progress.game.stages[game]?.[n - 1] ?? 0;
@@ -212,6 +212,9 @@ function StageRun({ game, emoji, color, n, instruction, Game, onWin, onLose, onM
     },
     [],
   );
+  // Oyun Koleksiyoneri rozeti: bu oyun oynandı
+  useEffect(() => noteGame({ played: game }), [game, noteGame]);
+  const bestStreak = useRef(progress.extra.bestStreak);
 
   const flash = useCallback((text: string, tone: 'good' | 'bad' | 'power') => setToast({ text, tone, id: Date.now() }), []);
 
@@ -241,6 +244,10 @@ function StageRun({ game, emoji, color, n, instruction, Game, onWin, onLose, onM
       st.points += gained;
       setStreak(st.streak);
       setPoints(st.points);
+      if (st.streak > bestStreak.current) {
+        bestStreak.current = st.streak;
+        noteGame({ streak: st.streak });
+      }
       if (comboOn && st.streak % COMBO_AT === 0) {
         sfx.combo(st.streak / COMBO_AT);
         flash(`🔥 COMBO ×${mult}!`, 'good');
@@ -253,7 +260,7 @@ function StageRun({ game, emoji, color, n, instruction, Game, onWin, onLose, onM
       st.q = next;
       setQ(next);
     },
-    [config.questions, finishWin, flash, recordPractice],
+    [config.questions, finishWin, flash, recordPractice, noteGame],
   );
 
   const addMistake = useCallback(
@@ -293,6 +300,7 @@ function StageRun({ game, emoji, color, n, instruction, Game, onWin, onLose, onM
     const consume = () => {
       st.uses -= 1;
       setUses(st.uses);
+      noteGame({ power: hero.id });
     };
     const h = powerRef.current;
     switch (hero.power) {

@@ -16,11 +16,15 @@ import { HeceArabasi } from './games/HeceArabasi';
 import { UcanBalonlar } from './games/UcanBalonlar';
 import { UzayRoketi } from './games/UzayRoketi';
 import { DroneTeslimat } from './games/DroneTeslimat';
+import { HeceTreni } from './games/HeceTreni';
+import { SifreSandik } from './games/SifreSandik';
+import { KelimeAvi } from './games/KelimeAvi';
+import { IkizKelime } from './games/IkizKelime';
 import { pick, shuffle, syllabify, trLower } from '../lib/turkish';
 import { availableWords } from '../lib/wordEngine';
 import type { WordItem } from '../data/mebCurriculum';
 
-type Game = 'araba' | 'balon' | 'roket' | 'drone' | 'bul' | 'hece';
+type Game = GameId | 'bul' | 'hece';
 const INSTRUCTION = 'Oyun Merkezine hoş geldin! Kahramanını seç, sonra bir oyun seç. Her oyunda on bölümlük bir macera haritası var. Bölümleri geçtikçe yıldız kazanırsın.';
 
 interface GameCard {
@@ -44,11 +48,15 @@ const GAMES: GameCard[] = [
   { id: 'balon', mapBg: 'from-sky-200 via-pink-100 to-fuchsia-200', color: '#db2777', Comp: UcanBalonlar,  title: 'Uçan Balonlar', emoji: '🎈', desc: 'Hece balonlarını sırayla patlat!', bg: 'from-pink-400 to-fuchsia-500', minSyl: 2, speech: 'Uçan Balonlar. Kelimeyi dinle. Kelimenin hecelerini sırayla patlat.' },
   { id: 'roket', mapBg: 'from-indigo-900 via-violet-700 to-indigo-400', color: '#4f46e5', Comp: UzayRoketi,  title: 'Uzay Roketi', emoji: '🚀', desc: 'Hece köprüsünü kur, roketi fırlat!', bg: 'from-indigo-500 to-violet-600', minSyl: 2, speech: 'Uzay Roketi. Heceleri doğru sırayla seç, astronot taşlardan atlayıp rokete binsin.' },
   { id: 'drone', mapBg: 'from-sky-300 via-cyan-100 to-lime-200', color: '#0284c7', Comp: DroneTeslimat,  title: 'Drone Teslimatı', emoji: '🛸', desc: 'Kelime paketini doğru piste indir!', bg: 'from-sky-400 to-cyan-500', minSyl: 1, speech: 'Kırlangıç Drone Teslimatı. Paketteki kelimeyi oku ya da dinle, dronu doğru piste indir.' },
+  { id: 'tren', mapBg: 'from-sky-200 via-lime-100 to-amber-200', color: '#b45309', Comp: HeceTreni, title: 'Hece Treni', emoji: '🚂', desc: 'Vagonları sırayla bağla, treni yola çıkar!', bg: 'from-amber-500 to-red-500', minSyl: 2, speech: 'Hece Treni. Dinle. Vagonları doğru sırayla lokomotife bağla. İleri bölümlerde cümle kuracaksın.' },
+  { id: 'sifre', mapBg: 'from-slate-800 via-teal-800 to-amber-700', color: '#0f766e', Comp: SifreSandik, title: 'Gizli Sandık Şifresi', emoji: '🔐', desc: 'Harf silindirlerini çevir, kilidi aç!', bg: 'from-slate-700 to-teal-600', minSyl: 1, speech: 'Gizli Sandık Şifresi. Kelimeyi dinle. Harf silindirlerini çevirip doğru harfleri bul ve kilidi aç.' },
+  { id: 'av', mapBg: 'from-lime-200 via-emerald-100 to-teal-300', color: '#c2410c', Comp: KelimeAvi, title: 'Kelime Avı', emoji: '🎯', desc: 'Hedef kelimeyi süre dolmadan bul!', bg: 'from-orange-400 to-rose-500', minSyl: 1, speech: 'Kelime Avı. Üstteki hedef kelimeyi dinle ve oku. Süre dolmadan aynı kelimeye dokun.' },
+  { id: 'ikiz', mapBg: 'from-violet-300 via-indigo-200 to-fuchsia-200', color: '#7c3aed', Comp: IkizKelime, title: 'İkiz Kelime', emoji: '🔗', desc: 'Heceli kelimeyi ikiziyle eşleştir!', bg: 'from-violet-500 to-indigo-600', minSyl: 2, speech: 'İkiz Kelime. Soldaki heceli kelimeye dokun, sonra sağdaki bitişik ikizine dokun. Enerji bağıyla birleştir.' },
   { id: 'bul', title: 'Dinle ve Bul', emoji: '👂', desc: 'Duyduğun kelimeye dokun.', bg: 'from-teal-400 to-emerald-500', minSyl: 1, speech: 'Dinle ve Bul. Duyduğun kelimeye dokun.' },
   { id: 'hece', title: 'Heceleri Birleştir', emoji: '🧱', desc: 'Heceleri dizip kelimeyi kur.', bg: 'from-amber-400 to-yellow-500', minSyl: 2, speech: 'Heceleri Birleştir. Heceleri sırayla dizerek kelimeyi kur.' },
 ];
 
-const STAGE_GAMES: Game[] = ['araba', 'balon', 'roket', 'drone'];
+const STAGE_GAMES: Game[] = ['araba', 'balon', 'roket', 'drone', 'tren', 'sifre', 'av', 'ikiz'];
 
 export function Games() {
   const { learned, progress } = useApp();

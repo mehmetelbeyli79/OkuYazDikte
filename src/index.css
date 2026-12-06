@@ -94,3 +94,60 @@
   .page { @apply mx-auto w-full max-w-5xl px-3 pt-4 sm:px-6; padding-bottom: max(2rem, env(safe-area-inset-bottom)); }
   .seg-btn { @apply flex-1 rounded-xl px-3 py-2 text-lg font-bold transition; }
 }
+
+@keyframes energy-flow {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+@keyframes snow-fall {
+  to {
+    transform: translateY(240px);
+  }
+}
+
+/* Dinleme istasyonu ses dalgası */
+@keyframes wave-bar {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* ---- A4 çalışma kağıdı: yalnızca kağıt yazdırılır ---- */
+@media print {
+  @page {
+    size: A4;
+    margin: 8mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .print-sheet,
+  .print-sheet * {
+    visibility: visible;
+  }
+  .print-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 194mm !important;
+    max-width: none !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+  .print-section {
+    break-inside: avoid;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

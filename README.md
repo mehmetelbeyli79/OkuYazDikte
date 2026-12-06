@@ -36,7 +36,9 @@ OkuYaz/
    ├─ data/
    │  ├─ mebCurriculum.ts      # 5 MEB grubu, 271 kelime, 66 cümle (doğrulanmış)
    │  ├─ letterStrokes.ts      # 29 dik temel harfin yazılış yönü (vuruş) verisi
-   │  └─ badges.ts             # Rozet tanımları
+   │  ├─ storiesAndListening.ts # Hikâyeler, dinleme metinleri, kelime merdivenleri (harf kilitli)
+   │  ├─ dailyTasks.ts         # Günlük 3 görev havuzu ve tarih tohumlu seçim
+   │  └─ badges.ts             # 32 rozet, 4 kategori
    ├─ lib/
    │  ├─ turkish.ts            # Heceleme, normalizasyon, Levenshtein, okuma değerlendirme
    │  ├─ speech.ts             # TTS + konuşma tanıma (Web Speech API / Capacitor yerel eklenti)
@@ -60,7 +62,11 @@ OkuYaz/
       ├─ Dictation.tsx         # E: Kamera destekli dikte
       ├─ Games.tsx             # Oyun Merkezi menüsü (+ Dinle ve Bul, Heceleri Birleştir)
       ├─ StarWorkshop.tsx      # Yıldız Atölyesi (görünüm mağazası)
-      ├─ games/                # GameStageWrapper (harita/can/combo/güç) + 4 oyun
+      ├─ games/                # GameStageWrapper (harita/can/combo/güç) + 8 oyun
+      ├─ ReadingCenter.tsx     # Oku, Dinle, Anla atölyesi (#/hikaye)
+      ├─ reading/              # StoryReader, ListeningStation, FluencyLab, QuizPanel
+      ├─ WeakWordBank.tsx      # Hata Kumbarası (#/kumbara)
+      ├─ PrintWorksheet.tsx    # A4 çalışma kağıdı (#/yazdir)
       ├─ VoiceStudio.tsx       # Ses Stüdyosu: öğretmen/veli harf sesi kaydı
       ├─ Badges.tsx, Settings.tsx
 ```
@@ -166,11 +172,15 @@ Ortak kurallar (`src/modules/games/shared.tsx`):
 | 🎈 **Uçan Balonlar** | Hece balonları gökyüzüne süzülür; kelimenin heceleri sırayla patlatılır. Sıradaki hece her zaman gökyüzünde bulunur. |
 | 🚀 **Uzay Roketi** | Karışık hecelere doğru sırayla dokunulur; meteor taşları dolar, astronot taştan taşa atlar, kelime tamamlanınca roket fırlar. |
 | 🛸 **Kırlangıç Drone Teslimatı** | İki kip sırayla gelir: *Oku* kipinde pakette kelime yazar, pistlerde resimler vardır. *Dinle* kipinde paket sesli gelir, pistlerde kelimeler yazar. Yanlış pistte drone geri sıçrar. |
+| 🚂 **Hece Treni** | Hece vagonları sırayla lokomotife bağlanır; tamamlanınca düdük çalar ve tren kalkar. 6. bölümden itibaren kelime vagonlarıyla cümle kurulur. |
+| 🔐 **Gizli Sandık Şifresi** | Kelime okunur; harf silindirleri yukarı/aşağı çevrilip "Kilidi Aç" ile şifre denenir. Yanlış şifrede kelime hece hece okunur. |
+| 🎯 **Kelime Avı** | 6 hedef arasından okunan kelime süre bitmeden vurulur. Süre biterse 1 kalp gider, hedefler karışır. |
+| 🔗 **İkiz Kelime** | Soldaki heceli kelime sağdaki bitişik ikizine bağlanır; doğru eşleşme parlayan enerji çizgisiyle birleşir. |
 | 👂 Dinle ve Bul · 🧱 Heceleri Birleştir | Önceki oyunlar, değişmeden duruyor. |
 
 ### Macera haritası (`src/modules/games/GameStageWrapper.tsx`)
 
-4 yeni oyunun her birinde 10 bölümlük harita vardır. Oyun bileşenleri yalnızca soruları çizer. Can, combo, puan,
+8 oyunun her birinde 10 bölümlük harita vardır. Oyun bileşenleri yalnızca soruları çizer. Can, combo, puan,
 kahraman gücü ve ödülü ortak motor yönetir; oyunlar ona `useStage()` ve `useRegisterPower()` ile bağlanır.
 
 - **Bölümler** (`src/data/stages.ts`): 1. bölüm açıktır; bir bölümü bitirmek sonrakini açar. Bölüm yıldızı kalan
@@ -200,10 +210,39 @@ Kahraman Oyun Merkezi'nden veya harita ekranından seçilir. Gücü her bölümd
 Oyunlarda kazanılan harcanabilir yıldızlarla araba, drone ve roket ile astronot görünümleri alınır. Her araç için
 3 görünüm vardır: ilki ücretsiz, diğerleri 40 ⭐ ve 90 ⭐. Harcamak toplam yıldızı ve rütbeyi düşürmez. Seçilen görünüm
 oyunda kullanılır. Bölüm yıldızları, seçili kahraman, sahip olunan ve takılı görünümler ile zayıf heceler
-`localStorage` içinde saklanır (veri sürümü 4; eski kayıtlar otomatik taşınır).
+`localStorage` içinde saklanır (veri sürümü 5; eski kayıtlar otomatik taşınır).
 
 **Zorlandığı kelimeler:** okuma, dikte ve oyunlardaki hatalar kaydedilir. Bu kelimeler %40 olasılıkla daha sık sorulur ve
 Ayarlar › Veli / Öğretmen Raporu'nda listelenir; doğru yapıldıkça listeden düşer.
+
+## Oku, Dinle, Anla atölyesi (`#/hikaye`)
+
+Bütün içerik `src/data/storiesAndListening.ts` dosyasındadır ve `npm run validate` ile denetlenir: her başlık,
+cümle, D/Y ifadesi, seçenek ve merdiven basamağı yalnızca ilgili grubun harflerine kadar olan harfleri kullanmalıdır.
+
+- **Hikâyeler (15, grup başına 3):** cümle sayısı 1. grupta 2–3, 2–3. grupta 4–5, 4–5. grupta 6–8. Henüz açılmamış
+  harfleri içeren hikâyeler kilitli görünür. SVG sahne, renkli hece anahtarı, kelimeye dokununca yavaş okuma ve
+  3 soru (bilgi, doğru/yanlış, neden) vardır. Her soru ve seçenek sesli dinlenebilir.
+- **Dinleme istasyonu (6 metin):** metin gizlidir, sahne ve ses dalgası görünür. "Metni Göster" ve "Tekrar Dinle"
+  düğmeleri vardır. Ardından resimli 3 soru gelir; hatasız bitirmek ek yıldız verir.
+- **Akıcı okuma:** Kelime Merdiveni (10 piramit), Kaplumbağa / Tavşan / Çita hızlarında karaoke vurgulama ve
+  mikrofonla okuma testi (başarılı olunca "Akıcı Okuma Yıldızı").
+
+**Yeni içerik eklemek:** `STORIES`, `LISTENING` veya `PYRAMIDS` dizisine aynı biçimde bir öğe ekleyin; `group`
+alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı bir harf veya eksik soru varsa hata verir.
+
+## Hata Kumbarası, Çalışma Kağıdı, Günlük Görevler
+
+- **Hata Kumbarası (`#/kumbara`):** zorlanılan kelimeler burada birikir. Kelime hece hece dinlenir, sonra sesli
+  okunur (mikrofon yoksa büyük için "Doğru okudu / Tekrar" düğmeleri). 3 kez üst üste doğru okunan kelime
+  kumbaradan çıkar ve +15 ⭐ verir.
+- **Çalışma Kağıdı (`#/yazdir`):** öğrenilen harflerden, kelimelerden, kelime merdiveninden ve zorlanılan
+  kelimelerden A4 sayfa üretir. MEB 4 çizgili kılavuz, noktalı üzerinden geçme ve boş dikte satırları vardır.
+  "Yazdır / PDF" yalnızca kağıdı basar (`@media print`).
+- **Günlük 3 Görev (ana sayfa):** görevler her gün tarihe göre seçilir (`src/data/dailyTasks.ts`). Üçü bitince
+  Günlük Sürpriz Sandık açılır (+50 ⭐).
+- **Rozetler:** 32 rozet, 4 kategori (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim) ve renkli SVG
+  madalyalar. Veri sürümü 5'tir; eski kayıtlar otomatik taşınır.
 
 ## Kahraman Yolculuğu (rütbeler)
 
@@ -213,7 +252,7 @@ Ayarlar › Veli / Öğretmen Raporu'nda listelenir; doğru yapıldıkça listed
   değiştirmek tüm kayıtlara anında uygulanır.
 - **Rozetler sayfası:** 5 istatistik kartı aynen durur. Altında rütbe kartı yer alır: SVG amblem ve sonraki rütbeye
   kalan yıldızı gösteren animasyonlu ilerleme çubuğu. Onun altında rütbe vitrini (kazanılanlar altın çerçeveli,
-  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 17 rozet bulunur.
+  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 32 rozet bulunur.
 - **Üst çubuk:** yıldız göstergesinin yanında rütbe etiketi görünür.
 - **Rütbe atlama:** konfeti, Web Audio fanfarı ve sesli "Tebrikler! Yeni Kahraman Rütbesi Kazandın!" penceresi açılır.
   Rozet bildirimi pencere kapanınca gösterilir. İlk açılış ve ilerlemeyi sıfırlama kutlanmaz.

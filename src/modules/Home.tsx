@@ -4,6 +4,7 @@ import { navigate, type Route } from '../hooks/useHashRoute';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { SpeakButton } from '../components/SpeakButton';
 import { StatChips } from '../components/TopBar';
+import { DailyQuests } from '../components/DailyQuests';
 import { trUpper } from '../lib/turkish';
 
 interface Tile {
@@ -21,8 +22,11 @@ const TILES: Tile[] = [
   { route: 'kelimeler', emoji: '🧩', title: 'Kelime ve Cümle', spoken: 'Kelime ve cümle. Öğrendiğin harflerle kelimeler oku.', bg: 'bg-emerald-400', shadow: '#047857' },
   { route: 'okuma', emoji: '🎤', title: 'Sesli Oku', spoken: 'Sesli oku. Kelimeyi bana yüksek sesle oku.', bg: 'bg-sky-400', shadow: '#0369a1' },
   { route: 'dikte', emoji: '📷', title: 'Dikte', spoken: 'Dikte. Dinle, defterine yaz, fotoğrafını çek.', bg: 'bg-violet-400', shadow: '#6d28d9' },
+  { route: 'hikaye', emoji: '📚', title: 'Oku, Dinle, Anla', spoken: 'Oku, dinle, anla. Hikâye oku, dinle ve soruları cevapla, akıcı okuma çalış.', bg: 'bg-blue-500', shadow: '#1e3a8a' },
   { route: 'oyunlar', emoji: '🎮', title: 'Oyunlar', spoken: 'Oyunlar. Kahramanını seç, macera haritasında bölüm bölüm ilerle.', bg: 'bg-teal-400', shadow: '#0f766e' },
   { route: 'garaj', emoji: '🛠️', title: 'Yıldız Atölyesi', spoken: 'Yıldız Atölyesi. Oyunlarda kazandığın yıldızlarla araba, drone ve roket görünümleri al.', bg: 'bg-orange-400', shadow: '#c2410c' },
+  { route: 'yazdir', emoji: '🖨️', title: 'Çalışma Kağıdı', spoken: 'Çalışma kağıdı. Büyüğünle birlikte yazdırılabilir bir sayfa hazırla.', bg: 'bg-slate-500', shadow: '#334155' },
+  { route: 'kumbara', emoji: '🐷', title: 'Hata Kumbarası', spoken: 'Hata kumbarası. Zorlandığın kelimeleri çalış, kumbaradan çıkar.', bg: 'bg-fuchsia-400', shadow: '#a21caf' },
   { route: 'rozetler', emoji: '🏆', title: 'Rozetlerim', spoken: 'Rozetlerim. Kazandığın yıldızlara ve rozetlere bak.', bg: 'bg-pink-400', shadow: '#be185d' },
 ];
 
@@ -68,6 +72,8 @@ export function Home() {
         ))}
         <span className="ml-1 text-sm text-slate-400">({trUpper(learned[learned.length - 1] ?? '')} harfine kadar)</span>
       </button>
+
+      <DailyQuests />
 
       <nav className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
         {TILES.map((t) => (

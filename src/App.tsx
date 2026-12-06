@@ -14,6 +14,9 @@ import { Settings } from './modules/Settings';
 import { Games } from './modules/Games';
 import { VoiceStudio } from './modules/VoiceStudio';
 import { StarWorkshop } from './modules/StarWorkshop';
+import { ReadingCenter } from './modules/ReadingCenter';
+import { WeakWordBank } from './modules/WeakWordBank';
+import { PrintWorksheet } from './modules/PrintWorksheet';
 
 export function App() {
   const route = useHashRoute();
@@ -39,6 +42,15 @@ export function App() {
       break;
     case 'oyunlar':
       screen = <Games />;
+      break;
+    case 'hikaye':
+      screen = <ReadingCenter />;
+      break;
+    case 'kumbara':
+      screen = <WeakWordBank />;
+      break;
+    case 'yazdir':
+      screen = <PrintWorksheet />;
       break;
     case 'garaj':
       screen = <StarWorkshop />;
