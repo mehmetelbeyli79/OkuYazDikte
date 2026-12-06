@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+@theme {
+  /* Andika: SIL'in ilk okuma-yazma için tasarladığı, dik temel harflere yakın yazı tipi (tek katlı a, g) */
+  --font-sans: "Andika", ui-rounded, "Segoe UI", system-ui, sans-serif;
+  --animate-bounce-in: bounce-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-wiggle: wiggle 0.5s ease-in-out;
+  --animate-pulse-ring: pulse-ring 1.2s ease-out infinite;
+  --animate-float: float 3.2s ease-in-out infinite;
+  --animate-twinkle: twinkle 1.8s ease-in-out infinite;
+  --animate-spin-slow: spin 9s linear infinite;
+  --animate-shake: shake 0.45s ease-in-out;
+  --animate-pop: pop 0.35s ease-out forwards;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.2; }
+  50% { opacity: 1; }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-8px); }
+  40%, 80% { transform: translateX(8px); }
+}
+@keyframes pop {
+  0% { transform: scale(1); opacity: 1; }
+  60% { transform: scale(1.35); opacity: 0.6; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+/* Oyunlar: kayan yol şeritleri ve yıldızlar */
+@keyframes road-scroll {
+  from { background-position-y: 0; }
+  to { background-position-y: 120px; }
+}
+@keyframes hop {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-46px); }
+}
+@keyframes rotor {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0.25); }
+}
+@keyframes flame {
+  0%, 100% { transform: scaleY(1); opacity: 0.95; }
+  50% { transform: scaleY(1.35); opacity: 0.75; }
+}
+@keyframes grow-bar {
+  from { width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-float, .animate-twinkle, .animate-spin-slow { animation: none !important; }
+}
+
+@keyframes bounce-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-4deg); }
+  75% { transform: rotate(4deg); }
+}
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgb(244 63 94 / 0.6); }
+  100% { box-shadow: 0 0 0 28px rgb(244 63 94 / 0); }
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    @apply bg-orange-50 text-slate-800 antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+  button { @apply cursor-pointer select-none; touch-action: manipulation; }
+  button:disabled { @apply cursor-not-allowed opacity-50; }
+  :focus-visible { @apply outline-4 outline-offset-2 outline-sky-400; }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-violet-600 px-6 py-3 text-xl font-bold text-white
+      shadow-[0_5px_0_#5b21b6] transition active:translate-y-1 active:shadow-none;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-lg font-bold text-slate-700
+      shadow-[0_5px_0_#cbd5e1] ring-2 ring-slate-200 transition active:translate-y-1 active:shadow-none;
+  }
+  .card { @apply rounded-3xl bg-white p-4 shadow-lg sm:p-6; }
+  .page { @apply mx-auto w-full max-w-5xl px-3 pt-4 sm:px-6; padding-bottom: max(2rem, env(safe-area-inset-bottom)); }
+  .seg-btn { @apply flex-1 rounded-xl px-3 py-2 text-lg font-bold transition; }
+}

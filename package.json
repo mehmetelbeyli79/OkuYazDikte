@@ -1,0 +1,42 @@
+{
+  "name": "okuyaz",
+  "private": true,
+  "version": "1.0.0",
+  "description": "İlk Okuma, Yazma ve Dikte Uygulaması — MEB Türkiye Yüzyılı Maarif Modeli uyumlu",
+  "type": "module",
+  "scripts": {
+    "dev": "npm run ocr:assets && vite --host",
+    "build": "npm run validate && npm run ocr:assets && tsc -b && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc -b",
+    "validate": "node scripts/validate-curriculum.ts",
+    "icons": "node scripts/generate-icons.mjs",
+    "ocr:assets": "node scripts/copy-ocr-assets.mjs",
+    "cap:sync": "npm run build && npx cap sync android",
+    "cap:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.1.0",
+    "@fontsource/andika": "^5.3.0",
+    "@tesseract.js-data/tur": "^1.0.0",
+    "canvas-confetti": "^1.9.4",
+    "lucide-react": "^1.88.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/cli": "^9.1.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/canvas-confetti": "^1.9.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}

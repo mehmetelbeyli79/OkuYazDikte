@@ -1,0 +1,247 @@
+# OkuYaz — İlk Okuma, Yazma ve Dikte
+
+1. sınıf (6-7 yaş) için **MEB Türkiye Yüzyılı Maarif Modeli** harf sırasına uyumlu, oyunlaştırılmış ilk okuma-yazma uygulaması.
+Web / PWA olarak çalışır, Capacitor ile Android'e paketlenebilir.
+
+## Hızlı başlangıç
+
+```bash
+npm install
+npm run dev        # http://localhost:5173  (aynı ağdaki tablet için --host açık)
+npm run build      # önce veri setini doğrular, sonra tip denetimi + üretim derlemesi
+npm run preview
+npm run validate   # yalnızca MEB veri seti doğrulaması
+```
+
+> Mikrofon ve kamera yalnızca **güvenli bağlamda** (https veya `localhost`) çalışır. Tablette yerel ağ IP'si üzerinden
+> (`http://192.168.x.x`) test ederken bu özellikler kapalı olur; uygulama bunu algılayıp yedek ekranları gösterir.
+
+## Klasör yapısı
+
+```
+OkuYaz/
+├─ index.html
+├─ vite.config.ts              # React + Tailwind 4 + PWA (manifest, service worker)
+├─ capacitor.config.ts         # Android paketleme (webDir: dist)
+├─ public/
+│  ├─ favicon.svg
+│  └─ icons/                   # PWA ikonları (npm run icons ile yeniden üretilir)
+├─ scripts/
+│  ├─ validate-curriculum.ts   # Veri seti harf doğrulayıcı (build öncesi çalışır)
+│  └─ generate-icons.mjs       # Bağımlılıksız PNG ikon üretici
+├─ server/
+│  └─ analyze-handwriting.example.mjs   # Önerilen üretim yapısı: API anahtarı sunucuda
+└─ src/
+   ├─ main.tsx, App.tsx, index.css
+   ├─ data/
+   │  ├─ mebCurriculum.ts      # 5 MEB grubu, 271 kelime, 66 cümle (doğrulanmış)
+   │  ├─ letterStrokes.ts      # 29 dik temel harfin yazılış yönü (vuruş) verisi
+   │  └─ badges.ts             # Rozet tanımları
+   ├─ lib/
+   │  ├─ turkish.ts            # Heceleme, normalizasyon, Levenshtein, okuma değerlendirme
+   │  ├─ speech.ts             # TTS + konuşma tanıma (Web Speech API / Capacitor yerel eklenti)
+   │  ├─ wordEngine.ts         # Akıllı kelime-cümle üretici (yalnızca öğrenilen harfler)
+   │  ├─ handwriting.ts        # Kör okuma (transkripsiyon) + cihazda deterministik dikte değerlendirmesi
+   │  ├─ traceEval.ts          # Harf yazma değerlendirmesi (karalama, isabet, bütünlük, yön)
+   │  ├─ audioStore.ts         # Ses kayıtları (IndexedDB) + paket dışa/içe aktarma
+   │  ├─ geminiTts.ts          # İsteğe bağlı: Gemini TTS ile harf sesi üretme (deneysel)
+   │  ├─ celebrate.ts, colors.ts
+   ├─ context/AppContext.tsx   # Ayarlar, yıldız, rozet, günlük seri (localStorage)
+   ├─ hooks/                   # Hash yönlendirme, PWA yükleme, sesli yönerge
+   ├─ components/              # TopBar, SpeakButton, SyllableText, NotebookLines, CameraCapture, ParentGate…
+   └─ modules/
+      ├─ Home.tsx              # A: Ana menü
+      ├─ LetterPicker.tsx      # A: "Öğrendiğim Harfler" (kilitli/açılabilir)
+      ├─ Workshop.tsx          # B: Atölye (sekme kabı)
+      ├─ SyllableTable.tsx     # B: Sesi hisset + açık/kapalı hece tablosu
+      ├─ LetterTracing.tsx     # B: 4 çizgili defterde parmakla harf yazma
+      ├─ WordSentence.tsx      # C: Kelime ve cümle
+      ├─ ReadAloud.tsx         # D: Sesli okuma + telaffuz geri bildirimi
+      ├─ Dictation.tsx         # E: Kamera destekli dikte
+      ├─ Games.tsx             # Oyunlar: Dinle ve Bul, Heceleri Birleştir
+      ├─ VoiceStudio.tsx       # Ses Stüdyosu: öğretmen/veli harf sesi kaydı
+      ├─ Badges.tsx, Settings.tsx
+```
+
+## Paketler
+
+| Paket | Amaç |
+|---|---|
+| react, react-dom | Arayüz |
+| lucide-react | İkonlar |
+| canvas-confetti | Doğru cevap kutlaması |
+| @fontsource/andika | İlk okuma için tasarlanmış yazı tipi (tek katlı a/g; dik temel harfe yakın), çevrimdışı |
+| @capacitor/core | Android'de yerel eklenti köprüsü |
+| vite, @vitejs/plugin-react, typescript | Derleme |
+| tailwindcss, @tailwindcss/vite | Stil |
+| vite-plugin-pwa | Manifest + service worker (çevrimdışı çalışma) |
+| @capacitor/cli, @capacitor/android | Android paketleme |
+
+## Pedagojik kurallar nasıl uygulanıyor?
+
+- **Harf sırası:** `LETTER_GROUPS` MEB sırasındadır. Çocuk okulda geldiği harfe dokunur; o harf ve öncekiler "öğrenilmiş" sayılır.
+  Bir sonraki harf ("Yeni!") serbestçe açılır; daha ileri atlamak için büyük onayı (basit çarpma sorusu) istenir.
+- **Harf filtresi:** Her modül içeriği `usesOnly(text, learned)` filtresinden geçirir; şablonla üretilen cümleler de son adımda
+  yeniden filtrelenir. Test: 29 harf aşamasının tamamında üretilen 11.588 çıktıda **0 kaçak harf**.
+- **Veri seti doğrulaması:** `npm run validate` her kelime/cümlenin yalnızca kendi grubuna kadar olan harfleri kullandığını ve
+  grubun en az bir yeni harfini içerdiğini denetler (ör. "ceviz" 4. grupta değil, `v` nedeniyle 5. gruptadır).
+- **Harf sesleri (Maarif Modeli):** Harfin adı ("ne", "te") değil sesi verilir. Telefon/bilgisayar TTS motorları ünsüzün
+  sesini tek başına üretemez (harf adını okur), bu yüzden:
+  1. **Ses Stüdyosu**'nda (Ayarlar › Ses Stüdyosu) öğretmen/veli her harfin sesini sınıfta söylendiği gibi kaydeder
+     ("nnn", kısa "t"). Kayıt; harf seçici, hece tablosu ve "Sesi Hisset" dahil her yerde otomatik kullanılır.
+     Heceler, kelimeler ve cümleler de kaydedilebilir. Kayıtlar JSON ses paketi olarak dışa aktarılıp tüm sınıfla paylaşılabilir.
+  2. Kayıt yoksa ünsüz **asla tek başına TTS'e verilmez**; sesi hecelerle hissettirilir (`an … na`).
+  3. İsteğe bağlı: Gemini anahtarı varsa stüdyoda ✨ ile ses modeline "harf adını değil sesini söyle" yönergesiyle
+     üretim denenebilir (deneysel; dinleyip beğenilmezse kendi sesinizle kaydedin).
+- **Net seslendirme:** En kaliteli Türkçe ses otomatik seçilir (Natural/Google > yerel masaüstü sesleri); Ayarlar'dan değiştirilebilir.
+  Heceler yavaş ve iki kez okunur ("na … na"; kapatılabilir).
+- **Kılavuz çizgiler:** 4 çizgi / 3 aralık; 2. ve 3. çizgi (orta aralık) kesikli ve hafif renkli.
+
+## Okuma değerlendirmesi (çocuk sesi toleransı)
+
+`evaluateReading()` (`src/lib/turkish.ts`):
+1. Tanıyıcının 5 alternatifinin hepsi denenir.
+2. Normalizasyon: Türkçe küçük harf, noktalama silme, rakamları yazıya çevirme ("10" → "on").
+3. Fonetik katlama: ğ düşer, ı/i, ö/o, ü/u, ş/s, ç/c eşlenir, çift harf teke iner.
+4. Levenshtein benzerliği; eşik tek heceli kelimede 0.5, kelimede 0.67, cümlede 0.7.
+5. Cümlelerde kelime kelime eşleştirme; okunan kelimeler yeşil, eksikler pembe gösterilir.
+Yanlışta kelime hece hece okunur ve tekrar denenir; 3 denemeden sonra "büyüğüm onayladı" seçeneği çıkar.
+
+## Harf yazma değerlendirmesi
+
+`evaluateTrace()` (`src/lib/traceEval.ts`) dört koşulun hepsini arar:
+1. **Karalama yok:** çizilen toplam uzunluk ≤ kılavuz uzunluğunun 2,2 katı
+2. **İsabet:** çizginin en az %80'i kılavuza yakın
+3. **Bütünlük:** her vuruş ayrı ayrı en az %80 kapsanmış (noktalar en yakın vuruşa atanır; "a"nın yuvarlağı çubuğu "kapsamış" sayılmaz)
+4. **Yön:** her vuruş kılavuz yönünde (örnek noktaların ilk ziyaret sırası); kapalı şekillerde farklı noktadan başlamak serbest
+
+Ters yön ya da eksik parçada ilgili başlangıç noktası turuncu yanar ve doğru yazılış animasyonu kendiliğinden oynar.
+
+## Dikte / el yazısı analizi
+
+**Tutarlılık ilkesi:** Yapay zekâya hedef metin **verilmez** ("kör okuma"). Hedefi bilen model çocuğun yazısını hedefe doğru
+"düzeltir" ve yanlış harfler doğru görünür. Model yalnızca gördüğünü harf harf aktarır (emin olmadığı harfi `[ ]` içinde, ters
+harfleri ayrı listede). Karşılaştırma, yıldız ve sesli geri bildirim **cihazda deterministik** hesaplanır (`gradeDictation`):
+eksik/fazla/değişen/ters/belirsiz harf, eksik kelime, boşluk, cümle başı büyük harf ve nokta. Ekrandaki hizalı harf tablosu,
+yıldızlar ve mesaj bu yüzden hep birbiriyle uyumludur. Büyük, okunan metni "Yanlış mı okundu?" ile düzeltebilir; sonuç anında
+yeniden hesaplanır.
+
+Sağlayıcılar (Ayarlar › büyük kapısı):
+- **Otomatik** (varsayılan): önce uygulama kendisi okur. Gemini anahtarı veya sunucu adresi girilmişse yapay zekâ ile,
+  girilmemişse ya da internet yoksa **cihaz üstü OCR** ile (Tesseract.js + Türkçe LSTM modeli, `src/lib/ocr.ts`).
+  - Ön işleme: gölgeye dayanıklı yerel eşikleme, renkli kılavuz çizgilerinin (doygun renk) ve sayfa boyu yatay çizgilerin
+    silinmesi, yazı bölgesinin kırpılması.
+  - Kör okuma burada da geçerli: hedef verilmez, **sözlük kapalıdır** (yanlış kelime gerçek kelimeye çevrilmez), yalnızca
+    öğrenilen harfler beyaz listededir; güveni düşük harfler "belirsiz" işaretlenir.
+  - Cihaz OCR'ı hata bulursa ya da güveni %70'in altındaysa çocuğa "yanlış" denmez: okunan metin önceden doldurulmuş olarak
+    **büyüğün onayına** sunulur. Büyük düzeltince sonuç ve yıldız farkı anında güncellenir.
+  - Motor dosyaları `npm run dev/build` sırasında `public/ocr`'a kopyalanır (`scripts/copy-ocr-assets.mjs`); CDN kullanılmaz,
+    PWA'da ilk kullanımda indirilip önbelleğe alınır (~6 MB), Android'de APK içindedir.
+  - Sınır: klasik OCR, 6 yaş el yazısında yapay zekâ kadar isabetli değildir. Dik temel harf, koyu kurşun kalem ve iyi ışıkta
+    en iyi sonucu verir.
+- **Yalnızca büyüğümle kontrol** (API gerekmez): veli/öğretmen defterde yazanı aynen yazar (hedef önceden doldurulmaz), uygulama karşılaştırır.
+- **Gemini API (cihazdan):** anahtar yalnızca o cihazın localStorage'ında tutulur. Tek cihaz / ev kullanımı içindir.
+- **Kendi sunucum (önerilen):** `server/analyze-handwriting.example.mjs`. Anahtar sunucuda kalır.
+- **Simülasyon:** fotoğrafı okumaz, yalnızca arayüz testi içindir (açıkça etiketlenir).
+
+Fotoğraf EXIF yönüne göre düzeltilir, gerekirse "Döndür" ile çevrilir, en fazla 1600 px'e küçültülür.
+
+## Oyun Merkezi ve tekrar sistemi
+
+Ortak kurallar (`src/modules/games/shared.tsx`):
+- **Müfredat kilidi:** oyunlardaki tüm kelime, hece ve çeldiriciler yalnızca seçili harf gruplarından gelir.
+  Çeldirici heceler öğrenilen harflerle üretilir ve ayrıca `usesOnly` ile süzülür.
+- **Ses:** her soruda hedef kelime cihaz sesiyle okunur ve büyük bir "Tekrar Dinle" düğmesi vardır. Oyun birimi hece
+  olduğu için ünsüz tek başına seslendirilmez.
+- **Efektler:** doğru, yanlış, patlama, turbo, roket ve iniş sesleri ile fanfar Web Audio API ile sentezlenir
+  (`src/lib/sfx.ts`); ses dosyası yoktur. Yanlış cevap sesi bilinçli olarak yumuşaktır.
+- **Ödül:** bir tur 5 sorudur. En fazla 1 hatayla +15 ⭐, daha fazla hatayla +10 ⭐ verilir ve "Oyun Ustası" sayacı
+  (`counters.games`) bir artar. Her kelime zorlanılan kelimeler listesine de işlenir.
+
+| Oyun | Nasıl oynanır |
+|---|---|
+| 🏎️ **Hece Arabası** | Kelime okunur, eksik heceli hâli gösterilir ("ta _"). 3 şeritte heceler yaklaşır; araba doğru şeride geçirilir (şeride dokun, ←/→ düğmeleri, klavye okları ya da kaydırma). Doğru hece turbo yaptırır; yanlış hecede araba yavaşlar, doğru hece okunur ve sıra yeniden gelir. |
+| 🎈 **Uçan Balonlar** | Hece balonları gökyüzüne süzülür; kelimenin heceleri sırayla patlatılır. Sıradaki hece her zaman gökyüzünde bulunur. |
+| 🚀 **Uzay Roketi** | Karışık hecelere doğru sırayla dokunulur; meteor taşları dolar, astronot taştan taşa atlar, kelime tamamlanınca roket fırlar. |
+| 🛸 **Kırlangıç Drone Teslimatı** | İki kip sırayla gelir: *Oku* kipinde pakette kelime yazar, pistlerde resimler vardır. *Dinle* kipinde paket sesli gelir, pistlerde kelimeler yazar. Yanlış pistte drone geri sıçrar. |
+| 👂 Dinle ve Bul · 🧱 Heceleri Birleştir | Önceki oyunlar, değişmeden duruyor. |
+
+**Zorlandığı kelimeler:** okuma, dikte ve oyunlardaki hatalar kaydedilir. Bu kelimeler %40 olasılıkla daha sık sorulur ve
+Ayarlar › Veli / Öğretmen Raporu'nda listelenir; doğru yapıldıkça listeden düşer.
+
+## Kahraman Yolculuğu (rütbeler)
+
+- **Yapılandırma:** rütbeler `src/data/heroRanks.ts` dosyasındadır (ad, yıldız eşiği, açıklama, amblem, renk).
+  `npm run validate` eşiklerin artan sırada ve ilk rütbenin 0'dan başladığını denetler.
+- **Hesaplama:** rütbe toplam yıldızdan hesaplanır, ayrıca kaydedilmez. Kayıtlı veri biçimi değişmedi; eşikleri
+  değiştirmek tüm kayıtlara anında uygulanır.
+- **Rozetler sayfası:** 5 istatistik kartı aynen durur. Altında rütbe kartı yer alır: SVG amblem ve sonraki rütbeye
+  kalan yıldızı gösteren animasyonlu ilerleme çubuğu. Onun altında rütbe vitrini (kazanılanlar altın çerçeveli,
+  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 17 rozet bulunur.
+- **Üst çubuk:** yıldız göstergesinin yanında rütbe etiketi görünür.
+- **Rütbe atlama:** konfeti, Web Audio fanfarı ve sesli "Tebrikler! Yeni Kahraman Rütbesi Kazandın!" penceresi açılır.
+  Rozet bildirimi pencere kapanınca gösterilir. İlk açılış ve ilerlemeyi sıfırlama kutlanmaz.
+
+## Android (Capacitor)
+
+```bash
+npx cap add android
+npm run cap:sync
+npx cap open android
+```
+
+1. `android/app/src/main/AndroidManifest.xml` içine izinleri ekleyin:
+   ```xml
+   <uses-permission android:name="android.permission.RECORD_AUDIO" />
+   <uses-permission android:name="android.permission.CAMERA" />
+   <uses-permission android:name="android.permission.INTERNET" />
+   ```
+2. **Android WebView, Web Speech API'yi desteklemez.** Ses için yerel eklentileri kurun; kod bunları ada göre otomatik bulur
+   (`registerPlugin`), ek kod değişikliği gerekmez:
+   ```bash
+   npm i @capacitor-community/text-to-speech @capacitor-community/speech-recognition
+   npx cap sync android
+   ```
+   Eklentiler kurulu değilse uygulama yine açılır: konuşma tanıma yerine "Okudum (büyüğüm dinledi)" yedeği gösterilir.
+   Eklenti sürümünü kurulu Capacitor ana sürümüne uygun seçin.
+3. Fotoğraf: `<input capture="environment">` Android'de arka kamerayı doğrudan açar.
+
+## Tarayıcı uyumluluğu ve yedek ekranlar
+
+| Durum | Davranış |
+|---|---|
+| Firefox (konuşma tanıma yok) | Bilgilendirme + "Okudum! (Büyüğüm dinledi)" düğmesi |
+| Mikrofon izni reddedildi | İzni nasıl açacağını anlatan mesaj + yedek düğme |
+| Kamerasız masaüstü / izin yok | Hata nedenine göre mesaj + "Dosyadan yükle" |
+| http (güvenli olmayan) bağlam | Kamera/mikrofon devre dışı uyarısı |
+| Türkçe TTS sesi yok | Ayarlar ekranında Windows/Android için kurulum ipucu |
+
+## Bilinen sınırlar / sonraki adımlar
+
+- Harf yazma alanında şimdilik yalnızca **küçük harfler** var; büyük harf vuruş verisi `letterStrokes.ts` biçimiyle eklenebilir.
+- Hazır harf sesi yalnızca uzatılabilen sesler ve ünlüler için var (aşağıya bakın). t, k, p, b, d, g, c, ç, r, y, v, ğ ve
+  heceler için açık lisanslı Türkçe kayıt bulunamadı. Bunlar cihaz sesiyle hecelerle verilir; en doğrusu Ses Stüdyosu'nda
+  öğretmen sesiyle bir kez kaydetmektir.
+- Veri seti kelimeleri anlamca öğretmen gözüyle bir kez daha gözden geçirilmelidir (harf kuralı otomatik doğrulanır, anlam değil).
+
+## Hazır harf sesleri ve kaynaklar
+
+`public/audio/harf/` altında n, m, l, s, ş, z, j, f, h ve 8 ünlü için **gerçek insan sesi** vardır. Kaynak, Wikimedia Commons
+IPA kayıtlarıdır: ünsüzler Peter Isotalo'nun `[Ca aCa]` kayıtlarından, ünlüler Denelson83'ün kayıtlarından. Ünsüz bölümü
+kesildi, uzatıldı ve seviyesi eşitlendi. Lisans CC BY-SA 3.0'dır; dosya dosya kaynaklar `public/audio/harf/KAYNAKLAR.md`
+dosyasında ve uygulamada Ayarlar › Kaynaklar ve Lisanslar bölümündedir.
+
+Çalma önceliği (`speakLetterSound`):
+1. Ses Stüdyosu kaydı
+2. Hazır ses
+3. Ünlüyse cihaz sesi
+4. Ünsüzse hecelerle ("at … ta")
+
+Araştırılan ama kullanılmayan kaynaklar:
+- Piper Türkçe sesleri: `fettah` ve `fahrettin` sahiplerinin isteğiyle kaldırıldı; `dfki` yalnızca ticari olmayan kullanım içindir.
+- Hazır Türkçe hece ses seti: açık lisanslı bulunamadı.
+
+Diğer bileşenler:
+- Tesseract.js ve `tessdata_best` Türkçe modeli: Apache-2.0
+- Andika yazı tipi: OFL 1.1
+- Lucide simgeleri: ISC

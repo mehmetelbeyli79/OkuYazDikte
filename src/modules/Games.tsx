@@ -1,0 +1,306 @@
+import { ArrowLeft, ArrowRight, Volume2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { useApp } from '../context/AppContext';
+import { TopBar } from '../components/TopBar';
+import { EmptyLetters } from '../components/EmptyLetters';
+import { useSpeakOnMount } from '../hooks/useSpeakOnMount';
+import { celebrate } from '../lib/celebrate';
+import { syllableColor } from '../lib/colors';
+import { speak, speakSyllable, stopSpeaking } from '../lib/speech';
+import { sfx } from '../lib/sfx';
+import { HeceArabasi } from './games/HeceArabasi';
+import { UcanBalonlar } from './games/UcanBalonlar';
+import { UzayRoketi } from './games/UzayRoketi';
+import { DroneTeslimat } from './games/DroneTeslimat';
+import { pick, shuffle, syllabify, trLower } from '../lib/turkish';
+import { availableWords } from '../lib/wordEngine';
+import type { WordItem } from '../data/mebCurriculum';
+
+type Game = 'araba' | 'balon' | 'roket' | 'drone' | 'bul' | 'hece';
+const INSTRUCTION = 'Oyun Merkezine hoş geldin! Bir oyun seç. Her turda beş soru var. Turu bitirince on ya da on beş yıldız kazanırsın.';
+
+interface GameCard {
+  id: Game;
+  title: string;
+  emoji: string;
+  desc: string;
+  /** Kart arka planı */
+  bg: string;
+  /** En az kaç heceli kelime gerekir */
+  minSyl: number;
+  speech: string;
+}
+
+const GAMES: GameCard[] = [
+  { id: 'araba', title: 'Hece Arabası', emoji: '🏎️', desc: 'Doğru hecenin şeridine geç, turbo yap!', bg: 'from-rose-400 to-orange-400', minSyl: 2, speech: 'Hece Arabası. Kelimeyi dinle. Eksik heceyi bul ve arabayı o hecenin şeridine sür.' },
+  { id: 'balon', title: 'Uçan Balonlar', emoji: '🎈', desc: 'Hece balonlarını sırayla patlat!', bg: 'from-pink-400 to-fuchsia-500', minSyl: 2, speech: 'Uçan Balonlar. Kelimeyi dinle. Kelimenin hecelerini sırayla patlat.' },
+  { id: 'roket', title: 'Uzay Roketi', emoji: '🚀', desc: 'Hece köprüsünü kur, roketi fırlat!', bg: 'from-indigo-500 to-violet-600', minSyl: 2, speech: 'Uzay Roketi. Heceleri doğru sırayla seç, astronot taşlardan atlayıp rokete binsin.' },
+  { id: 'drone', title: 'Drone Teslimatı', emoji: '🛸', desc: 'Kelime paketini doğru piste indir!', bg: 'from-sky-400 to-cyan-500', minSyl: 1, speech: 'Kırlangıç Drone Teslimatı. Paketteki kelimeyi oku ya da dinle, dronu doğru piste indir.' },
+  { id: 'bul', title: 'Dinle ve Bul', emoji: '👂', desc: 'Duyduğun kelimeye dokun.', bg: 'from-teal-400 to-emerald-500', minSyl: 1, speech: 'Dinle ve Bul. Duyduğun kelimeye dokun.' },
+  { id: 'hece', title: 'Heceleri Birleştir', emoji: '🧱', desc: 'Heceleri dizip kelimeyi kur.', bg: 'from-amber-400 to-yellow-500', minSyl: 2, speech: 'Heceleri Birleştir. Heceleri sırayla dizerek kelimeyi kur.' },
+];
+
+export function Games() {
+  const { learned } = useApp();
+  const [game, setGame] = useState<Game | null>(null);
+  useSpeakOnMount(INSTRUCTION);
+  const words = availableWords(learned, { includeNames: false });
+  const multi = words.filter((w) => syllabify(w.text).length >= 2).length;
+  const exit = () => {
+    stopSpeaking();
+    setGame(null);
+  };
+
+  const intro = (id: Game) => GAMES.find((g) => g.id === id)?.speech;
+  const open = (g: GameCard) => {
+    sfx.correct();
+    setGame(g.id);
+    // Yeni oyunlar yönergeyi ilk kelimeyle birlikte kendileri okur
+    if (g.id === 'bul' || g.id === 'hece') void speak(g.speech);
+    else stopSpeaking();
+  };
+
+  return (
+    <>
+      <TopBar title="Oyun Merkezi" emoji="🎮" instruction={INSTRUCTION} color="#0d9488" />
+      <div className="page space-y-4">
+        {words.length < 3 ? (
+          <EmptyLetters />
+        ) : game === 'araba' ? (
+          <HeceArabasi onExit={exit} intro={intro('araba')} />
+        ) : game === 'balon' ? (
+          <UcanBalonlar onExit={exit} intro={intro('balon')} />
+        ) : game === 'roket' ? (
+          <UzayRoketi onExit={exit} intro={intro('roket')} />
+        ) : game === 'drone' ? (
+          <DroneTeslimat onExit={exit} intro={intro('drone')} />
+        ) : game === 'bul' || game === 'hece' ? (
+          <>
+            <button onClick={exit} className="btn-secondary !px-3 !py-2 !text-base">
+              <ArrowLeft size={20} /> Oyunlar
+            </button>
+            {game === 'bul' ? <ListenAndFind words={words} /> : <SyllableBuilder words={words} />}
+          </>
+        ) : (
+          <>
+            <p className="rounded-2xl bg-white/70 px-4 py-2 text-center text-slate-600">
+              Oyunlarda yalnızca öğrendiğin harfler var: <b className="text-slate-800">{learned.join(' ')}</b>
+            </p>
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+              {GAMES.map((g) => {
+                const locked = g.minSyl >= 2 && multi < 2;
+                return (
+                  <button
+                    key={g.id}
+                    onClick={() => (locked ? void speak('Bu oyun için biraz daha harf öğrenelim.') : open(g))}
+                    className={`relative flex min-h-40 flex-col items-center justify-center gap-1 overflow-hidden rounded-3xl bg-gradient-to-br p-4 text-center text-white shadow-[0_6px_0_rgb(0_0_0/0.18)] transition active:translate-y-1 active:shadow-none ${g.bg} ${locked ? 'opacity-50 grayscale' : ''}`}
+                  >
+                    {['araba', 'balon', 'roket', 'drone'].includes(g.id) && (
+                      <span className="absolute right-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-xs font-bold text-amber-600">⭐ +10/+15</span>
+                    )}
+                    <span className="text-6xl drop-shadow sm:text-7xl">{g.emoji}</span>
+                    <span className="text-xl font-bold drop-shadow sm:text-2xl">{g.title}</span>
+                    <span className="text-sm font-bold text-white/90 sm:text-base">{g.desc}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Dinle ve Bul: kelime söylenir, çocuk yazılı seçeneklerden doğrusunu bulur (resim yok → gerçek okuma) */
+function ListenAndFind({ words }: { words: WordItem[] }) {
+  const { award, recordPractice, weak } = useApp();
+  const make = useCallback(() => {
+    const weakHere = words.filter((w) => weak.includes(w.text));
+    const answer = (weakHere.length && Math.random() < 0.4 ? pick(weakHere) : pick(words))!;
+    // çeldiriciler: benzer uzunlukta, aynı harfle başlayanlar öncelikli (gerçek okuma gerektirsin)
+    const others = shuffle(words.filter((w) => w.text !== answer.text)).sort(
+      (a, b) =>
+        Number(b.text[0] === answer.text[0]) - Number(a.text[0] === answer.text[0]) ||
+        Math.abs(a.text.length - answer.text.length) - Math.abs(b.text.length - answer.text.length),
+    );
+    const count = words.length >= 4 ? 3 : 2;
+    return { answer, options: shuffle([answer, ...others.slice(0, count)]) };
+  }, [words, weak]);
+
+  const [round, setRound] = useState(make);
+  const [wrong, setWrong] = useState<string[]>([]);
+  const [done, setDone] = useState(false);
+
+  const say = useCallback(() => void speak(round.answer.text, { rateFactor: 0.8 }), [round]);
+  useEffect(() => {
+    const t = setTimeout(say, 600);
+    return () => clearTimeout(t);
+  }, [say]);
+
+  const choose = (w: WordItem) => {
+    if (done) return;
+    if (w.text === round.answer.text) {
+      setDone(true);
+      award(wrong.length ? 1 : 2, 'games');
+      recordPractice(w.text, wrong.length === 0);
+      sfx.correct();
+      celebrate(`Evet, ${w.text}!`);
+    } else {
+      sfx.wrong();
+      setWrong((x) => [...x, w.text]);
+      // seçtiği kelimeyi okuyarak öğret
+      void speak(`Bu ${w.text}. Bir daha dinle.`).then(() => speak(round.answer.text, { rateFactor: 0.8 }));
+    }
+  };
+
+  const next = () => {
+    setRound(make());
+    setWrong([]);
+    setDone(false);
+  };
+
+  return (
+    <section className="card flex flex-col items-center gap-6 py-8">
+      <button
+        onClick={say}
+        className="grid h-28 w-28 place-items-center rounded-full bg-teal-500 text-white shadow-[0_6px_0_#0f766e] active:translate-y-1 active:shadow-none"
+        aria-label="Kelimeyi dinle"
+      >
+        <Volume2 size={56} />
+      </button>
+      <p className="text-xl font-bold text-slate-600">Hangi kelimeyi duydun?</p>
+      <div className="grid w-full max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
+        {round.options.map((w) => {
+          const isWrong = wrong.includes(w.text);
+          const isRight = done && w.text === round.answer.text;
+          return (
+            <button
+              key={w.text}
+              onClick={() => choose(w)}
+              disabled={isWrong}
+              className={`rounded-3xl border-4 px-4 py-6 text-5xl font-bold transition active:scale-95 ${
+                isRight ? 'border-green-500 bg-green-50 text-green-700' : isWrong ? 'animate-wiggle border-rose-200 bg-rose-50 text-rose-300' : 'border-slate-200 bg-white text-slate-800'
+              }`}
+            >
+              {w.text}
+              {isRight && w.emoji && <span className="ml-2">{w.emoji}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {done && (
+        <button onClick={next} className="btn-primary">
+          Sıradaki <ArrowRight />
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** Heceleri Birleştir: karışık hece kartlarını doğru sırayla dizerek kelimeyi kur */
+function SyllableBuilder({ words }: { words: WordItem[] }) {
+  const { award, recordPractice, settings } = useApp();
+  const multi = words.filter((w) => syllabify(w.text).length >= 2);
+  const pool = multi.length ? multi : words;
+
+  const make = useCallback(() => {
+    const word = pick(pool)!;
+    const syl = syllabify(trLower(word.text));
+    // bir çeldirici hece (başka kelimeden), kelimede olmayan
+    const distract = shuffle(pool.flatMap((w) => syllabify(trLower(w.text)))).find((s) => !syl.includes(s));
+    const tiles = shuffle([...syl, ...(distract && syl.length < 4 ? [distract] : [])]).map((s, i) => ({ id: i, s }));
+    return { word, syl, tiles };
+  }, [pool]);
+
+  const [round, setRound] = useState(make);
+  const [placed, setPlaced] = useState<number[]>([]);
+  const [shake, setShake] = useState<number | null>(null);
+  const [mistakes, setMistakes] = useState(0);
+  const complete = placed.length === round.syl.length;
+
+  useEffect(() => {
+    const t = setTimeout(() => void speak(round.word.text, { rateFactor: 0.8 }), 500);
+    return () => clearTimeout(t);
+  }, [round]);
+
+  const tap = (tile: { id: number; s: string }) => {
+    if (complete || placed.includes(tile.id)) return;
+    const expected = round.syl[placed.length];
+    void speakSyllable(tile.s, { once: true });
+    if (tile.s === expected) {
+      const next = [...placed, tile.id];
+      setPlaced(next);
+      if (next.length === round.syl.length) {
+        award(mistakes ? 1 : 2, 'games');
+        recordPractice(round.word.text, mistakes === 0);
+        setTimeout(() => {
+          void speak(round.word.text, { rateFactor: 0.8 });
+          celebrate();
+        }, 700);
+      }
+    } else {
+      sfx.wrong();
+      setMistakes((m) => m + 1);
+      setShake(tile.id);
+      setTimeout(() => setShake(null), 500);
+    }
+  };
+
+  const next = () => {
+    setRound(make());
+    setPlaced([]);
+    setMistakes(0);
+  };
+
+  return (
+    <section className="card flex flex-col items-center gap-6 py-8">
+      <div className="flex items-center gap-4">
+        <span className="text-7xl">{round.word.emoji ?? '🧩'}</span>
+        <button
+          onClick={() => void speak(round.word.text, { rateFactor: 0.8 })}
+          className="grid h-16 w-16 place-items-center rounded-full bg-teal-500 text-white shadow-[0_4px_0_#0f766e]"
+          aria-label="Kelimeyi dinle"
+        >
+          <Volume2 size={32} />
+        </button>
+      </div>
+
+      {/* yuvalar */}
+      <div className="flex flex-wrap justify-center gap-2">
+        {round.syl.map((s, i) => (
+          <div
+            key={i}
+            className={`grid h-24 min-w-24 place-items-center rounded-2xl border-4 border-dashed px-3 text-5xl font-bold ${placed[i] !== undefined ? 'border-transparent bg-teal-50' : 'border-slate-300'}`}
+            style={{ color: settings.syllableColors ? syllableColor(i) : '#1e293b' }}
+          >
+            {placed[i] !== undefined ? s : ''}
+          </div>
+        ))}
+      </div>
+
+      {/* kartlar */}
+      <div className="flex flex-wrap justify-center gap-3">
+        {round.tiles.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => tap(t)}
+            disabled={placed.includes(t.id) || complete}
+            className={`h-20 min-w-20 rounded-2xl bg-white px-4 text-4xl font-bold text-slate-800 shadow-[0_5px_0_#cbd5e1] ring-2 ring-slate-200 transition active:translate-y-1 active:shadow-none disabled:opacity-20 ${shake === t.id ? 'animate-wiggle bg-rose-100' : ''}`}
+          >
+            {t.s}
+          </button>
+        ))}
+      </div>
+
+      {complete && (
+        <div className="flex flex-col items-center gap-3">
+          <p className="text-3xl font-bold text-green-600">{round.word.text} ✓</p>
+          <button onClick={next} className="btn-primary">
+            Sıradaki <ArrowRight />
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
