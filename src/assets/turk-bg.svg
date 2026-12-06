@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140">
+  <defs>
+    <!-- Osmanlı lalesi: sivri uçlu taç yapraklar, kıvrık sap, iki yaprak -->
+    <g id="lale">
+      <path d="M0 4C-9 3-12-6-9-17-6-11-3-9 0-9 3-9 6-11 9-17 12-6 9 3 0 4Z"/>
+      <path d="M0 3C-4-3-4-12 0-22 4-12 4-3 0 3Z" fill-opacity="0.55"/>
+      <path d="M0 4Q-1 14 2 24" fill="none" stroke-width="1.6" stroke="#059669" stroke-opacity="0.35"/>
+      <path d="M1 17C-6 17-11 12-12 5-6 7-2 11 1 17Z" fill="#059669" fill-opacity="0.3"/>
+      <path d="M1 13C7 12 11 7 12 1 6 3 2 7 1 13Z" fill="#059669" fill-opacity="0.3"/>
+    </g>
+    <!-- Hatai (stilize çiçek) -->
+    <g id="hatai">
+      <circle r="3"/>
+      <path id="y" d="M0-4C-3-6-3-11 0-12 3-11 3-6 0-4Z"/>
+      <use href="#y" transform="rotate(60)"/><use href="#y" transform="rotate(120)"/>
+      <use href="#y" transform="rotate(180)"/><use href="#y" transform="rotate(240)"/><use href="#y" transform="rotate(300)"/>
+    </g>
+  </defs>
+  <!-- Selçuklu sekiz köşeli yıldız ve geçme örgü -->
+  <g fill="none" stroke="#0e9aa7" stroke-opacity="0.16" stroke-width="1.3">
+    <rect x="50" y="50" width="40" height="40"/>
+    <rect x="50" y="50" width="40" height="40" transform="rotate(45 70 70)"/>
+    <circle cx="70" cy="70" r="10"/>
+    <path d="M70 41.7V0M70 98.3V140M41.7 70H0M98.3 70H140"/>
+  </g>
+  <g fill="none" stroke="#0e9aa7" stroke-opacity="0.12" stroke-width="1.1">
+    <rect x="-14" y="-14" width="28" height="28" transform="rotate(45)"/>
+    <rect x="126" y="-14" width="28" height="28" transform="rotate(45 140 0)"/>
+    <rect x="-14" y="126" width="28" height="28" transform="rotate(45 0 140)"/>
+    <rect x="126" y="126" width="28" height="28" transform="rotate(45 140 140)"/>
+  </g>
+  <!-- Osmanlı laleleri -->
+  <g fill="#dc2626" fill-opacity="0.11">
+    <use href="#lale" x="32" y="30"/><use href="#lale" x="108" y="106"/>
+  </g>
+  <!-- Osmanlı hatai çiçekleri -->
+  <g fill="#1e40af" fill-opacity="0.10">
+    <use href="#hatai" x="108" y="32"/><use href="#hatai" x="32" y="108"/>
+  </g>
+</svg>

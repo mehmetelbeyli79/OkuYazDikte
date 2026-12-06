@@ -87,11 +87,11 @@
   body {
     @apply text-slate-800 antialiased;
     background-color: var(--color-fildisi);
-    /* Selçuklu sekiz köşeli yıldız deseni (çok soluk) + turkuaz ve kırmızı yumuşak ışık */
+    /* Selçuklu yıldız örgüsü + Osmanlı lale ve hatai deseni (çok soluk) + turkuaz ve kırmızı yumuşak ışık */
     background-image:
       radial-gradient(60rem 40rem at 0% 0%, rgb(14 154 167 / 0.10), transparent 60%),
       radial-gradient(50rem 36rem at 100% 100%, rgb(227 10 23 / 0.07), transparent 60%),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%230e9aa7' stroke-opacity='0.09' stroke-width='1.4'%3E%3Crect x='22' y='22' width='28' height='28'/%3E%3Crect x='22' y='22' width='28' height='28' transform='rotate(45 36 36)'/%3E%3Ccircle cx='36' cy='36' r='6'/%3E%3Cpath d='M0 36h8M64 36h8M36 0v8M36 64v8'/%3E%3C/g%3E%3Cg fill='%23e30a17' fill-opacity='0.10'%3E%3Ccircle cx='0' cy='0' r='3'/%3E%3Ccircle cx='72' cy='0' r='3'/%3E%3Ccircle cx='0' cy='72' r='3'/%3E%3Ccircle cx='72' cy='72' r='3'/%3E%3C/g%3E%3C/svg%3E");
+      url("./assets/turk-bg.svg");
     background-attachment: fixed;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
@@ -112,12 +112,9 @@
       shadow-[0_5px_0_#cbd5e1] ring-2 ring-slate-200 transition active:translate-y-1 active:shadow-none;
   }
   .card { @apply rounded-3xl bg-white/95 p-4 shadow-lg ring-1 ring-slate-900/5 backdrop-blur-sm sm:p-6; }
-  /* Ana menü kutucukları: üstte çini yıldız deseni ve cam parlaklığı */
+  /* Ana menü kutucukları: renk geçişi + cam parlaklığı (desensiz) */
   .tile-cini {
-    background-image:
-      linear-gradient(160deg, rgb(255 255 255 / 0.28), transparent 45%),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='0.16' stroke-width='1.5'%3E%3Crect x='14' y='14' width='20' height='20'/%3E%3Crect x='14' y='14' width='20' height='20' transform='rotate(45 24 24)'/%3E%3C/g%3E%3C/svg%3E"),
-      var(--tile-grad);
+    background-image: linear-gradient(160deg, rgb(255 255 255 / 0.28), transparent 45%), var(--tile-grad);
   }
   .page { @apply mx-auto w-full max-w-5xl px-3 pt-4 sm:px-6; padding-bottom: max(2rem, env(safe-area-inset-bottom)); }
   .seg-btn { @apply flex-1 rounded-xl px-3 py-2 text-lg font-bold transition; }
