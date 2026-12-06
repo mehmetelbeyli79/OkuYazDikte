@@ -23,7 +23,7 @@ export function Badges() {
     { label: 'Dinleme', value: progress.extra.listeningDone, emoji: '🎧' },
     { label: 'Akıcı okuma', value: progress.extra.fluencyDone, emoji: '🐆' },
     { label: 'En uzun seri', value: progress.extra.bestStreak, emoji: '⚡' },
-    { label: 'Kumbaradan', value: progress.extra.weakCleared, emoji: '🐷' },
+    { label: 'Kumbaradan', value: progress.extra.weakCleared, emoji: '🏺' },
   ];
 
   return (

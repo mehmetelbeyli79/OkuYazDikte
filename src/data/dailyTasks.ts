@@ -17,7 +17,7 @@ export const DAILY_POOL: DailyTaskDef[] = [
   { kind: 'dinle', goal: 1, text: '1 dinlediğini anlama tamamla', emoji: '👂' },
   { kind: 'oyun', goal: 2, text: 'Herhangi bir oyunda 2 bölüm geç', emoji: '🎮' },
   { kind: 'akici', goal: 1, text: '1 akıcı okuma çalışması yap', emoji: '🐇' },
-  { kind: 'kumbara', goal: 1, text: 'Hata Kumbarası’nda 1 kelimeyi doğru oku', emoji: '🐷' },
+  { kind: 'kumbara', goal: 1, text: 'Hata Kumbarası’nda 1 kelimeyi doğru oku', emoji: '🏺' },
   { kind: 'yazi', goal: 3, text: '3 harf yaz', emoji: '✏️' },
   { kind: 'okuma', goal: 2, text: '2 kez sesli doğru oku', emoji: '🎤' },
   { kind: 'dikte', goal: 1, text: '1 dikte çalışması yap', emoji: '📝' },

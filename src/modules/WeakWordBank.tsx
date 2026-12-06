@@ -33,10 +33,10 @@ export function WeakWordBank() {
 
   return (
     <>
-      <TopBar title="Hata Kumbarası" emoji="🐷" instruction={INSTRUCTION} color="#db2777" />
+      <TopBar title="Hata Kumbarası" emoji="🏺" instruction={INSTRUCTION} color="#db2777" />
       <div className="page space-y-4">
         <div className="flex flex-wrap items-center gap-4 rounded-3xl bg-gradient-to-r from-pink-200 to-rose-200 p-4 shadow">
-          <PiggyBank count={weak.length} />
+          <ClayJar count={weak.length} />
           <div className="flex-1">
             <p className="text-2xl font-bold text-rose-900">{weak.length ? `Kumbarada ${weak.length} kelime var` : 'Kumbaran bomboş! 🎉'}</p>
             <p className="text-rose-800">Her kelimeyi 3 kez üst üste doğru oku: kumbaradan çıksın, sen +15 ⭐ kazan!</p>
@@ -160,7 +160,7 @@ function StudyModal({ word, onClose }: { word: string; onClose: () => void }) {
 
         {phase === 'cleared' ? (
           <div className="space-y-3 py-4">
-            <p className="text-6xl">🐷✨</p>
+            <p className="text-6xl">🏺✨</p>
             <p className="text-4xl font-bold text-emerald-600">Öğrenildi!</p>
             <p className="text-2xl font-bold text-slate-700">{word}</p>
             <p className="mx-auto w-fit rounded-full bg-amber-100 px-5 py-2 text-3xl font-bold text-amber-700">⭐ +15</p>
@@ -206,27 +206,24 @@ function StudyModal({ word, onClose }: { word: string; onClose: () => void }) {
   );
 }
 
-function PiggyBank({ count }: { count: number }) {
+/** Geleneksel toprak (testi) kumbara: para deliği, desen şeridi ve üstünde süzülen yıldız */
+function ClayJar({ count }: { count: number }) {
   return (
-    <svg viewBox="0 0 120 90" className="h-24 w-28 drop-shadow" aria-hidden>
-      <ellipse cx="60" cy="52" rx="44" ry="30" fill="#f9a8d4" />
-      <circle cx="100" cy="48" r="13" fill="#f472b6" />
-      <circle cx="96" cy="46" r="2.5" fill="#831843" />
-      <circle cx="104" cy="46" r="2.5" fill="#831843" />
-      <path d="M38 26 L44 12 L52 24 Z" fill="#f472b6" />
-      <circle cx="80" cy="40" r="3.5" fill="#831843" />
-      <rect x="48" y="22" width="22" height="5" rx="2.5" fill="#831843" />
-      {[30, 50, 70, 88].map((x) => (
-        <rect key={x} x={x - 5} y="74" width="10" height="14" rx="4" fill="#f472b6" />
-      ))}
-      <path d="M16 50 Q6 44 12 36" stroke="#f472b6" strokeWidth="4" fill="none" strokeLinecap="round" />
-      <text x="58" y="60" textAnchor="middle" fontSize="20" fontWeight="bold" fill="#831843">
+    <svg viewBox="0 0 120 100" className="h-24 w-28 drop-shadow" aria-hidden>
+      <ellipse cx="60" cy="94" rx="30" ry="4" fill="#9f1239" opacity="0.2" />
+      <path d="M44 22 C44 16 76 16 76 22 C98 30 104 56 94 76 C88 88 76 92 60 92 C44 92 32 88 26 76 C16 56 22 30 44 22 Z" fill="#ea8a54" stroke="#9a3412" strokeWidth="2.5" />
+      <ellipse cx="60" cy="21" rx="16" ry="5" fill="#c2410c" stroke="#9a3412" strokeWidth="2" />
+      <rect x="51" y="19" width="18" height="4" rx="2" fill="#431407" />
+      <path d="M26 52 Q60 62 94 52" stroke="#fde68a" strokeWidth="5" fill="none" />
+      <path d="M26 52 Q60 62 94 52" stroke="#0e7490" strokeWidth="2" fill="none" strokeDasharray="4 4" />
+      <path d="M34 34 Q40 28 48 27" stroke="#fff" strokeWidth="3.5" fill="none" strokeLinecap="round" opacity="0.6" />
+      <text x="60" y="82" textAnchor="middle" fontSize="20" fontWeight="bold" fill="#7c2d12">
         {count}
       </text>
       {count > 0 && (
         <g className="animate-float">
-          <circle cx="59" cy="10" r="8" fill="#fbbf24" stroke="#b45309" strokeWidth="2" />
-          <text x="59" y="14" textAnchor="middle" fontSize="10" fontWeight="bold" fill="#92400e">
+          <circle cx="60" cy="8" r="7" fill="#fbbf24" stroke="#b45309" strokeWidth="2" />
+          <text x="60" y="11.5" textAnchor="middle" fontSize="9" fontWeight="bold" fill="#92400e">
             ★
           </text>
         </g>

@@ -115,6 +115,6 @@ export const BADGES: BadgeDef[] = [
   { id: 'super-combo', category: 'oyun', emoji: '⚡', title: 'Süper Combo', description: 'Oyunlarda üst üste 10 doğru cevap serisi yaptın.', earned: (c) => c.extra.bestStreak >= 10 },
   { id: 'zaman-okcusu', category: 'kahraman', emoji: '🏹', title: 'Zaman Okçusu İskender', description: 'İskender’in özel gücünü 10 kez kullandın.', earned: (c) => (c.extra.powerUses.iskender ?? 0) >= 10 },
   { id: 'kirlangic-uzman', category: 'kahraman', emoji: '🛸', title: 'Kırlangıç Teknoloji Uzmanı', description: 'Yiğit’in drone taramasını 10 kez kullandın.', earned: (c) => (c.extra.powerUses.yigit ?? 0) >= 10 },
-  { id: 'hata-avcisi', category: 'kahraman', emoji: '🐷', title: 'Hata Avcısı', description: 'Hata Kumbarası’ndaki 10 zor kelimeyi öğrenerek temizledin.', earned: (c) => c.extra.weakCleared >= 10 },
+  { id: 'hata-avcisi', category: 'kahraman', emoji: '🏺', title: 'Hata Avcısı', description: 'Hata Kumbarası’ndaki 10 zor kelimeyi öğrenerek temizledin.', earned: (c) => c.extra.weakCleared >= 10 },
   { id: 'efsane-okur', category: 'genel', emoji: '👑', title: 'Efsane Okur', description: 'Toplam 1000 yıldıza ulaştın.', earned: (c) => c.stars >= 1000 },
 ];
