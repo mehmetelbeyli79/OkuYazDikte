@@ -4,7 +4,8 @@ import { syllableColor } from '../../lib/colors';
 import { sfx } from '../../lib/sfx';
 import { speak, speakSyllable } from '../../lib/speech';
 import { pick, shuffle } from '../../lib/turkish';
-import { GameFrame, SyllableSlots, syllableDistractors, sylOf, useGameWords, useLater, useQuestionVoice, useRound, useWordPicker } from './shared';
+import { useRegisterPower, useStage } from './GameStageWrapper';
+import { GameFrame, SyllableSlots, syllableDistractors, sylOf, useGameWords, useLater, useQuestionVoice, useWordPicker } from './shared';
 
 /**
  * UÇAN BALONLAR — hedef kelime gösterilir ve seslendirilir; gökyüzüne süzülen balonlardaki
@@ -37,13 +38,14 @@ interface Question {
 
 let nextId = 1;
 
-export function UcanBalonlar({ onExit, intro }: { onExit: () => void; intro?: string }) {
+export function UcanBalonlar() {
+  const { config, q: qIndex, finished, completeQuestion, addMistake, hit, timeScaleRef, intro } = useStage();
   const voice = useQuestionVoice(intro);
   const { learned, settings } = useApp();
   const words = useGameWords(2);
   const nextWord = useWordPicker(words);
-  const round = useRound();
   const later = useLater();
+  const btnEls = useRef(new Map<number, HTMLButtonElement>());
   const [question, setQuestion] = useState<Question | null>(null);
   const [filled, setFilled] = useState(0);
   const [balloons, setBalloons] = useState<Balloon[]>([]);
@@ -94,10 +96,10 @@ export function UcanBalonlar({ onExit, intro }: { onExit: () => void; intro?: st
 
   // Yeni soru
   useEffect(() => {
-    if (round.finished) return;
+    if (finished) return;
     const w = nextWord();
     const syl = sylOf(w.text);
-    const q: Question = { word: w.text, syl, distractors: syllableDistractors(learned, syl, 4, syl[0]) };
+    const q: Question = { word: w.text, syl, distractors: syllableDistractors(learned, syl, 4 + config.extraDistractors, syl[0]) };
     qRef.current = q;
     filledRef.current = 0;
     qMistakes.current = 0;
@@ -111,18 +113,18 @@ export function UcanBalonlar({ onExit, intro }: { onExit: () => void; intro?: st
     const t = setTimeout(() => voice(w.text), 400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [round.q, round.finished]);
+  }, [qIndex, finished]);
 
   // Uçuş döngüsü
   useEffect(() => {
-    if (round.finished) return;
+    if (finished) return;
     let raf = 0;
     let last = performance.now();
     let sinceSpawn = 0;
     const tick = (now: number) => {
-      const dt = Math.min(64, now - last) / 1000;
+      const dt = (Math.min(64, now - last) / 1000) * config.speed * timeScaleRef.current;
       last = now;
-      sinceSpawn += dt;
+      sinceSpawn += dt / config.speed;
       const moved = balloonsRef.current
         .map((b) => (b.state === 'fly' || b.state === 'shake' ? { ...b, y: b.y - b.speed * dt, sway: b.sway + dt * 1.6 } : b))
         .filter((b) => b.y > -30);
@@ -136,7 +138,7 @@ export function UcanBalonlar({ onExit, intro }: { onExit: () => void; intro?: st
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [round.finished, refill]);
+  }, [finished, refill, config.speed, timeScaleRef]);
 
   const tap = (b: Balloon) => {
     const q = qRef.current;
@@ -144,6 +146,7 @@ export function UcanBalonlar({ onExit, intro }: { onExit: () => void; intro?: st
     const need = q.syl[filledRef.current];
     if (b.label === need) {
       sfx.pop();
+      hit(b.label);
       void speakSyllable(b.label, { once: true });
       commit(balloonsRef.current.map((x) => (x.id === b.id ? { ...x, state: 'pop' } : x)));
       later(() => commit(balloonsRef.current.filter((x) => x.id !== b.id)), 380);
@@ -157,14 +160,14 @@ export function UcanBalonlar({ onExit, intro }: { onExit: () => void; intro?: st
           // kalan balonlar uçup gitsin
           commit(balloonsRef.current.map((x) => ({ ...x, speed: 40 })));
         }, 500);
-        later(() => round.completeQuestion(q.word, qMistakes.current), 2100);
+        later(() => completeQuestion(q.word, qMistakes.current), 2100);
       } else {
         refill();
       }
     } else {
       sfx.wrong();
       qMistakes.current += 1;
-      round.addMistake();
+      addMistake(need);
       commit(balloonsRef.current.map((x) => (x.id === b.id ? { ...x, state: 'shake' } : x)));
       later(() => commit(balloonsRef.current.map((x) => (x.id === b.id && x.state === 'shake' ? { ...x, state: 'fly' } : x))), 500);
       // sıradaki heceyi hatırlat
@@ -172,13 +175,33 @@ export function UcanBalonlar({ onExit, intro }: { onExit: () => void; intro?: st
     }
   };
 
+  // Kahraman güçleri
+  useRegisterPower({
+    moving: true,
+    eliminate: () => {
+      const q = qRef.current;
+      if (!q || done.current) return null;
+      const rest = q.syl.slice(filledRef.current);
+      const wrong = balloonsRef.current.filter((b) => b.state === 'fly' && b.y > 0 && b.y < 85 && !rest.includes(b.label));
+      const target = pick(wrong);
+      if (!target) return null;
+      return {
+        el: btnEls.current.get(target.id) ?? null,
+        apply: () => {
+          // bu çeldirici hece bu soruda bir daha gelmesin
+          q.distractors = q.distractors.filter((d) => d !== target.label);
+          sfx.pop();
+          commit(balloonsRef.current.map((x) => (x.label === target.label ? { ...x, state: 'pop' } : x)));
+          later(() => commit(balloonsRef.current.filter((x) => x.label !== target.label || !q.distractors.length || x.state !== 'pop')), 380);
+        },
+      };
+    },
+    hint: () => (question && filled < question.syl.length ? { syl: question.syl, focus: filled } : null),
+  });
+
   return (
     <GameFrame
-      title="Uçan Balonlar"
-      emoji="🎈"
       color="#db2777"
-      round={round}
-      onExit={onExit}
       word={question?.word}
       onListen={() => question && void speak(question.word, { rateFactor: 0.8 })}
       prompt={question && <SyllableSlots syl={question.syl} filled={question.syl.map((_, i) => i < filled)} blank={filled < question.syl.length ? filled : undefined} colors={color} />}
@@ -198,6 +221,10 @@ export function UcanBalonlar({ onExit, intro }: { onExit: () => void; intro?: st
             {balloons.map((b) => (
               <button
                 key={b.id}
+                ref={(el) => {
+                  if (el) btnEls.current.set(b.id, el);
+                  else btnEls.current.delete(b.id);
+                }}
                 onClick={() => tap(b)}
                 className="absolute w-[19%] min-w-[84px] max-w-[120px] -translate-x-1/2"
                 style={{ left: `${b.x + Math.sin(b.sway) * 2}%`, top: `${b.y}%` }}

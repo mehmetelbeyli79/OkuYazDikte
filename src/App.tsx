@@ -13,6 +13,7 @@ import { Badges } from './modules/Badges';
 import { Settings } from './modules/Settings';
 import { Games } from './modules/Games';
 import { VoiceStudio } from './modules/VoiceStudio';
+import { StarWorkshop } from './modules/StarWorkshop';
 
 export function App() {
   const route = useHashRoute();
@@ -38,6 +39,9 @@ export function App() {
       break;
     case 'oyunlar':
       screen = <Games />;
+      break;
+    case 'garaj':
+      screen = <StarWorkshop />;
       break;
     case 'studyo':
       screen = parentOk ? <VoiceStudio /> : <ParentGate onPass={() => setParentOk(true)} onCancel={() => navigate('home')} />;

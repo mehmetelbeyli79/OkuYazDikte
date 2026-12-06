@@ -1,11 +1,14 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { RaceCar } from '../../components/GameSprites';
+import { carSkin } from '../../data/shopItems';
 import { syllableColor } from '../../lib/colors';
 import { sfx } from '../../lib/sfx';
 import { speak, speakSyllable } from '../../lib/speech';
 import { shuffle } from '../../lib/turkish';
-import { GameFrame, QUESTIONS_PER_ROUND, SyllableSlots, syllableDistractors, sylOf, useGameWords, useLater, useQuestionVoice, useRound, useWordPicker } from './shared';
+import { useRegisterPower, useStage } from './GameStageWrapper';
+import { GameFrame, SyllableSlots, syllableDistractors, sylOf, useGameWords, useLater, useQuestionVoice, useWordPicker } from './shared';
 
 /**
  * HECE ARABASI — 3 şeritli yarış pisti.
@@ -26,13 +29,19 @@ interface Question {
 
 type Phase = 'drive' | 'turbo' | 'slow';
 
-export function HeceArabasi({ onExit, intro }: { onExit: () => void; intro?: string }) {
+export function HeceArabasi() {
+  const { config, q: qIndex, finished, completeQuestion, addMistake, hit, timeScaleRef, intro } = useStage();
   const voice = useQuestionVoice(intro);
-  const { learned, settings } = useApp();
+  const { learned, settings, progress: appProgress } = useApp();
+  const skin = carSkin(appProgress.game.equipped);
   const words = useGameWords(2);
   const nextWord = useWordPicker(words);
-  const round = useRound();
   const later = useLater();
+  // İleri bölümlerde 4 şerit
+  const laneCount = config.extraDistractors >= 2 ? 4 : 3;
+  const laneX = (l: number) => 6 + (88 / laneCount) * (l + 0.5);
+  const [eliminated, setEliminated] = useState<string[]>([]);
+  const laneEls = useRef<(HTMLDivElement | null)[]>([]);
   const [question, setQuestion] = useState<Question | null>(null);
   const [lane, setLane] = useState(1);
   const [rowY, _setRowY] = useState(-0.2);
@@ -54,9 +63,9 @@ export function HeceArabasi({ onExit, intro }: { onExit: () => void; intro?: str
     const syl = sylOf(w.text);
     const missing = Math.floor(Math.random() * syl.length);
     const correct = syl[missing];
-    const lanes = shuffle([correct, ...syllableDistractors(learned, syl, 2, correct)]);
+    const lanes = shuffle([correct, ...syllableDistractors(learned, syl, laneCount - 1, correct)]);
     return { word: w.text, syl, missing, lanes };
-  }, [nextWord, learned]);
+  }, [nextWord, learned, laneCount]);
 
   const say = useCallback((q: Question | null) => {
     if (q) void speak(q.word, { rateFactor: 0.8 });
@@ -64,11 +73,12 @@ export function HeceArabasi({ onExit, intro }: { onExit: () => void; intro?: str
 
   // Yeni soru (tur başı / soru geçişi)
   useEffect(() => {
-    if (round.finished) return;
+    if (finished) return;
     const q = make();
     setQuestion(q);
+    setEliminated([]);
     // İlk soruda yönerge de okunuyor: heceler daha uzaktan başlasın
-    setRowY(round.q === 0 && intro ? -0.7 : -0.2);
+    setRowY(qIndex === 0 && intro ? -0.7 : -0.2);
     setPhase('drive');
     setSolved(false);
     qMistakes.current = 0;
@@ -76,13 +86,13 @@ export function HeceArabasi({ onExit, intro }: { onExit: () => void; intro?: str
     const t = setTimeout(() => voice(q.word), 400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [round.q, round.finished]);
+  }, [qIndex, finished]);
 
   const moveTo = useCallback((l: number) => {
-    const v = Math.max(0, Math.min(2, l));
+    const v = Math.max(0, Math.min(laneCount - 1, l));
     laneRef.current = v;
     setLane(v);
-  }, []);
+  }, [laneCount]);
 
   // Klavye: ← →
   useEffect(() => {
@@ -103,13 +113,14 @@ export function HeceArabasi({ onExit, intro }: { onExit: () => void; intro?: str
       setPhase('turbo');
       setSolved(true);
       sfx.turbo();
+      hit(correct);
       void speak(question.word, { rateFactor: 0.8 });
-      later(() => round.completeQuestion(question.word, qMistakes.current), 1700);
+      later(() => completeQuestion(question.word, qMistakes.current), 1700);
     } else {
       setPhase('slow');
       sfx.slow();
       qMistakes.current += 1;
-      round.addMistake();
+      addMistake(correct);
       void speakSyllable(correct, { once: true });
       // heceler yeniden dizilip tekrar gelir
       later(() => {
@@ -119,19 +130,19 @@ export function HeceArabasi({ onExit, intro }: { onExit: () => void; intro?: str
         busy.current = false;
       }, 2000);
     }
-  }, [question, round, later]);
+  }, [question, completeQuestion, addMistake, hit, later]);
 
   // Animasyon döngüsü
   const arriveRef = useRef(arrive);
   arriveRef.current = arrive;
   useEffect(() => {
-    if (phase !== 'drive' || round.finished || !question) return;
+    if (phase !== 'drive' || finished || !question) return;
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
       const dt = Math.min(64, now - last); // sekme arka plandan dönünce sıçramasın
       last = now;
-      const ny = Math.min(rowYRef.current + dt / TRAVEL_MS, CAR_Y - 0.06);
+      const ny = Math.min(rowYRef.current + (dt * config.speed * timeScaleRef.current) / TRAVEL_MS, CAR_Y - 0.06);
       rowYRef.current = ny;
       setRowY(ny);
       if (ny >= CAR_Y - 0.06) arriveRef.current();
@@ -139,21 +150,40 @@ export function HeceArabasi({ onExit, intro }: { onExit: () => void; intro?: str
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [phase, round.finished, question]);
+  }, [phase, finished, question, config.speed, timeScaleRef]);
 
   // Kaydırma (dokunmatik)
   const touchX = useRef<number | null>(null);
 
   const roadSpeed = phase === 'turbo' ? '0.18s' : phase === 'slow' ? '2.4s' : '0.9s';
-  const progress = round.q + (solved ? 1 : 0);
+  const progress = qIndex + (solved ? 1 : 0);
+
+  const hitLane = (l: number) => (phase === 'turbo' && question?.lanes[l] === question?.syl[question?.missing ?? 0]) || (phase === 'slow' && l === lane);
+
+  // Kahraman güçleri
+  useRegisterPower({
+    moving: true,
+    eliminate: () => {
+      if (!question || phase !== 'drive') return null;
+      const correct = question.syl[question.missing];
+      const options = question.lanes.map((s, l) => ({ s, l })).filter(({ s }) => s !== correct && !eliminated.includes(s));
+      const target = options[Math.floor(Math.random() * options.length)];
+      if (!target) return null;
+      return {
+        el: laneEls.current[target.l],
+        apply: () => {
+          setEliminated((e) => [...e, target.s]);
+          // araba vurulan şeritteyse doğru şeride kaydır
+          if (laneRef.current === target.l) moveTo(question.lanes.indexOf(correct));
+        },
+      };
+    },
+    hint: () => (question ? { syl: question.syl, focus: question.missing } : null),
+  });
 
   return (
     <GameFrame
-      title="Hece Arabası"
-      emoji="🏎️"
       color="#e11d48"
-      round={round}
-      onExit={onExit}
       word={question?.word}
       onListen={() => say(question)}
       prompt={
@@ -165,11 +195,11 @@ export function HeceArabasi({ onExit, intro }: { onExit: () => void; intro?: str
       {!question ? null : (
         <div className="flex gap-2 sm:gap-3">
           {/* Yarış ilerlemesi: bitiş bayrağına doğru */}
-          <div className="relative w-8 shrink-0 rounded-full bg-slate-100 sm:w-10" aria-label={`Yarış: ${progress} / ${QUESTIONS_PER_ROUND}`}>
+          <div className="relative w-8 shrink-0 rounded-full bg-slate-100 sm:w-10" aria-label={`Yarış: ${progress} / ${config.questions}`}>
             <span className="absolute left-1/2 top-1 -translate-x-1/2 text-xl sm:text-2xl">🏁</span>
             <span
               className="absolute left-1/2 -translate-x-1/2 text-xl transition-all duration-700 sm:text-2xl"
-              style={{ bottom: `${4 + (progress / QUESTIONS_PER_ROUND) * 80}%` }}
+              style={{ bottom: `${4 + (progress / config.questions) * 80}%` }}
             >
               🚗
             </span>
@@ -189,10 +219,9 @@ export function HeceArabasi({ onExit, intro }: { onExit: () => void; intro?: str
             <div
               className="absolute inset-y-0 left-[6%] right-[6%] bg-slate-600"
               style={{
-                backgroundImage:
-                  'repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.85) 0 40px, transparent 40px 120px), repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.85) 0 40px, transparent 40px 120px)',
-                backgroundSize: '6px 120px, 6px 120px',
-                backgroundPosition: '33.33% 0, 66.66% 0',
+                backgroundImage: Array.from({ length: laneCount - 1 }, () => 'repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.85) 0 40px, transparent 40px 120px)').join(', '),
+                backgroundSize: Array.from({ length: laneCount - 1 }, () => '6px 120px').join(', '),
+                backgroundPosition: Array.from({ length: laneCount - 1 }, (_, i) => `${(((i + 1) / laneCount) * 100).toFixed(2)}% 0`).join(', '),
                 backgroundRepeat: 'repeat-y',
                 animation: `road-scroll ${roadSpeed} linear infinite`,
               }}
@@ -202,8 +231,8 @@ export function HeceArabasi({ onExit, intro }: { onExit: () => void; intro?: str
             <div className="absolute inset-y-0 right-[4%] w-[2%] bg-[repeating-linear-gradient(to_bottom,#ef4444_0_24px,#fff_24px_48px)]" />
 
             {/* Şeritler: dokununca araba o şeride geçer */}
-            <div className="absolute inset-y-0 left-[6%] right-[6%] grid grid-cols-3">
-              {[0, 1, 2].map((l) => (
+            <div className="absolute inset-y-0 left-[6%] right-[6%] grid" style={{ gridTemplateColumns: `repeat(${laneCount}, 1fr)` }}>
+              {Array.from({ length: laneCount }, (_, l) => l).map((l) => (
                 <button key={l} onClick={() => moveTo(l)} className="h-full w-full !cursor-pointer focus-visible:bg-white/10" aria-label={`${l + 1}. şerit: ${question.lanes[l]}`} />
               ))}
             </div>
@@ -211,30 +240,36 @@ export function HeceArabasi({ onExit, intro }: { onExit: () => void; intro?: str
             {/* Yaklaşan heceler */}
             {question.lanes.map((s, l) => {
               const isCorrect = s === question.syl[question.missing];
-              const hit = (phase === 'turbo' && isCorrect) || (phase === 'slow' && l === lane);
+              const struck = hitLane(l);
+              const gone = eliminated.includes(s);
               return (
                 <div
                   key={l}
-                  className={`pointer-events-none absolute grid h-[4.5rem] w-[22%] -translate-x-1/2 place-items-center rounded-2xl border-4 bg-yellow-300 text-4xl font-bold text-slate-800 shadow-lg transition-opacity sm:h-20 sm:text-5xl ${
+                  ref={(el) => {
+                    laneEls.current[l] = el;
+                  }}
+                  data-lane-syl={s}
+                  className={`pointer-events-none absolute grid h-[4.5rem] -translate-x-1/2 place-items-center rounded-2xl border-4 bg-yellow-300 text-4xl font-bold text-slate-800 shadow-lg transition-opacity sm:h-20 sm:text-5xl ${
                     phase === 'turbo' && !isCorrect ? 'opacity-0' : ''
-                  } ${hit && phase === 'slow' ? 'animate-shake bg-rose-200' : ''} ${hit && phase === 'turbo' ? 'animate-pop' : ''}`}
-                  style={{ left: `${6 + (88 / 3) * (l + 0.5)}%`, top: `${rowY * 100}%`, borderColor: '#f59e0b' }}
+                  } ${struck && phase === 'slow' ? 'animate-shake bg-rose-200' : ''} ${struck && phase === 'turbo' ? 'animate-pop' : ''} ${gone ? '!bg-slate-300 opacity-50' : ''}`}
+                  style={{ left: `${laneX(l)}%`, width: `${88 / laneCount - 7}%`, top: `${rowY * 100}%`, borderColor: '#f59e0b' }}
                 >
-                  {s}
+                  {gone ? <span className="text-rose-600">✖</span> : s}
                 </div>
               );
             })}
 
             {/* Araba */}
             <div
-              className={`pointer-events-none absolute w-[20%] max-w-[110px] -translate-x-1/2 transition-[left] duration-300 ease-out ${phase === 'slow' ? 'animate-shake' : ''}`}
+              className={`pointer-events-none absolute max-w-[110px] -translate-x-1/2 transition-[left] duration-300 ease-out ${phase === 'slow' ? 'animate-shake' : ''}`}
               style={{
-                left: `${6 + (88 / 3) * (lane + 0.5)}%`,
+                left: `${laneX(lane)}%`,
+                width: laneCount === 4 ? '16%' : '20%',
                 top: `${(phase === 'turbo' ? CAR_Y - 0.12 : CAR_Y) * 100}%`,
                 transition: 'left 0.3s ease-out, top 0.6s ease-out',
               }}
             >
-              <RaceCar turbo={phase === 'turbo'} />
+              <RaceCar skin={skin} turbo={phase === 'turbo'} />
             </div>
 
             {phase === 'slow' && (
@@ -262,40 +297,5 @@ export function HeceArabasi({ onExit, intro }: { onExit: () => void; intro?: str
         </div>
       )}
     </GameFrame>
-  );
-}
-
-/** Yukarıdan görünüşlü sevimli yarış arabası */
-function RaceCar({ turbo }: { turbo: boolean }) {
-  return (
-    <svg viewBox="0 0 60 100" className="w-full drop-shadow-lg" aria-hidden>
-      {turbo && (
-        <g style={{ transformOrigin: '30px 92px', animation: 'flame 0.15s ease-in-out infinite' }}>
-          <path d="M18 90 Q22 112 26 90 Z" fill="#f97316" />
-          <path d="M34 90 Q38 112 42 90 Z" fill="#f97316" />
-          <path d="M20 90 Q22 102 24 90 Z" fill="#fde047" />
-          <path d="M36 90 Q38 102 40 90 Z" fill="#fde047" />
-        </g>
-      )}
-      {/* tekerlekler */}
-      <rect x="2" y="16" width="10" height="20" rx="4" fill="#1e293b" />
-      <rect x="48" y="16" width="10" height="20" rx="4" fill="#1e293b" />
-      <rect x="2" y="64" width="10" height="22" rx="4" fill="#1e293b" />
-      <rect x="48" y="64" width="10" height="22" rx="4" fill="#1e293b" />
-      {/* gövde */}
-      <path d="M14 10 Q30 0 46 10 L50 84 Q30 96 10 84 Z" fill="#e11d48" />
-      <path d="M26 4 H34 V92 H26 Z" fill="#fff" opacity="0.9" />
-      {/* ön cam ve kokpit */}
-      <path d="M17 30 Q30 22 43 30 L41 44 Q30 40 19 44 Z" fill="#7dd3fc" />
-      <circle cx="30" cy="54" r="8" fill="#fde047" stroke="#1e293b" strokeWidth="2" />
-      <text x="30" y="58" textAnchor="middle" fontSize="10" fontWeight="bold" fill="#1e293b">
-        1
-      </text>
-      {/* farlar */}
-      <circle cx="19" cy="11" r="3" fill="#fef08a" />
-      <circle cx="41" cy="11" r="3" fill="#fef08a" />
-      {/* spoiler */}
-      <rect x="8" y="86" width="44" height="6" rx="3" fill="#9f1239" />
-    </svg>
   );
 }

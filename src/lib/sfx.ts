@@ -111,6 +111,73 @@ export const sfx = {
   win() {
     [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6].forEach((f, i) => tone(f, i * 0.1, 0.35, { type: 'triangle' }));
   },
+  /** Ok atışı: yay gerilmesi + vınlayan uçuş + saplanma "tok" */
+  arrow() {
+    tone(160, 0, 0.12, { type: 'triangle', slideTo: 90, vol: 0.3 });
+    noise(0.08, 0.35, { from: 3000, to: 900, vol: 0.35, type: 'bandpass' });
+    tone(220, 0.42, 0.09, { type: 'square', slideTo: 120, vol: 0.25 });
+  },
+  /** Drone vızıltısı + tarama bip'leri */
+  droneScan() {
+    tone(180, 0, 1.1, { type: 'sawtooth', vol: 0.06 });
+    tone(186, 0, 1.1, { type: 'sawtooth', vol: 0.06 });
+    [0.25, 0.5, 0.75].forEach((t, i) => tone(1200 + i * 200, t, 0.08, { type: 'sine', vol: 0.3 }));
+  },
+  /** Zaman bükümü: yavaşlayan, dalgalanan iniş */
+  timeWarp() {
+    tone(900, 0, 1.2, { type: 'sine', slideTo: 140, vol: 0.35 });
+    tone(1350, 0.05, 1.1, { type: 'triangle', slideTo: 210, vol: 0.15 });
+    noise(0, 1.0, { from: 2000, to: 200, vol: 0.12, type: 'lowpass' });
+  },
+  /** Zaman normale döndü */
+  timeResume() {
+    tone(200, 0, 0.4, { type: 'sine', slideTo: 800, vol: 0.25 });
+  },
+  /** Combo: hızlı yükselen arpej (seviye arttıkça daha tiz) */
+  combo(level = 1) {
+    const base = 1 + Math.min(level, 4) * 0.12;
+    [NOTE.C5, NOTE.E5, NOTE.G5].forEach((f, i) => tone(f * base, i * 0.06, 0.16, { type: 'square', vol: 0.14 }));
+    tone(NOTE.C6 * base, 0.2, 0.3, { type: 'triangle', vol: 0.3 });
+  },
+  /** Kalkan hatayı engelledi: metalik "ting" */
+  shield() {
+    tone(1568, 0, 0.5, { type: 'triangle', vol: 0.35 });
+    tone(2093, 0.02, 0.45, { type: 'sine', vol: 0.2 });
+    tone(2637, 0.04, 0.4, { type: 'sine', vol: 0.12 });
+  },
+  /** Kalp kaybı: yumuşak inen iki nota */
+  heartLost() {
+    tone(NOTE.E5, 0, 0.18, { type: 'triangle', vol: 0.3 });
+    tone(NOTE.C5 * 0.9, 0.16, 0.3, { type: 'triangle', vol: 0.3 });
+  },
+  /** Kahraman gücü etkinleşti */
+  power() {
+    tone(NOTE.G4, 0, 0.12, { type: 'square', vol: 0.12 });
+    tone(NOTE.C5, 0.08, 0.12, { type: 'square', vol: 0.12 });
+    tone(NOTE.G5, 0.16, 0.4, { type: 'triangle', vol: 0.3 });
+    noise(0.1, 0.4, { from: 600, to: 4000, vol: 0.12 });
+  },
+  /** Bölüm geçme: zafer fanfarı (kısa) */
+  stageClear() {
+    const seq: [number, number, number][] = [
+      [NOTE.C5, 0, 0.12],
+      [NOTE.C5, 0.13, 0.12],
+      [NOTE.C5, 0.26, 0.12],
+      [NOTE.C5, 0.4, 0.3],
+      [NOTE.A5 * 0.9, 0.72, 0.3],
+      [NOTE.D5 * 1.12, 1.04, 0.3],
+      [NOTE.C6, 1.36, 0.8],
+    ];
+    for (const [f, t, d] of seq) {
+      tone(f, t, d, { type: 'square', vol: 0.14 });
+      tone(f / 2, t, d, { type: 'triangle', vol: 0.2 });
+    }
+  },
+  /** Satın alma: kasa "çiling" */
+  purchase() {
+    [NOTE.E6, NOTE.G5 * 2, NOTE.C6 * 2].forEach((f, i) => tone(f, i * 0.07, 0.25, { type: 'sine', vol: 0.25 }));
+    noise(0, 0.15, { from: 6000, vol: 0.15, type: 'highpass' });
+  },
   /** Rütbe atlama fanfarı: "ta-ta-ta-taaa" + akor */
   fanfare() {
     const seq: [number, number, number][] = [

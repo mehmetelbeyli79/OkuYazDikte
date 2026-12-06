@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { AstronautSprite, RocketSprite } from '../../components/GameSprites';
+import { rocketSkin } from '../../data/shopItems';
 import { syllableColor } from '../../lib/colors';
 import { sfx } from '../../lib/sfx';
 import { speak, speakSyllable } from '../../lib/speech';
 import { shuffle } from '../../lib/turkish';
-import { GameFrame, syllableDistractors, sylOf, useGameWords, useLater, useQuestionVoice, useRound, useWordPicker } from './shared';
+import { useRegisterPower, useStage } from './GameStageWrapper';
+import { GameFrame, syllableDistractors, sylOf, useGameWords, useLater, useQuestionVoice, useWordPicker } from './shared';
 
 /**
  * UZAY ROKETİ — hece köprüsü. Astronot, meteor taşlarından oluşan köprüyü geçip rokete ulaşmalı.
@@ -20,13 +23,16 @@ interface Question {
 
 type Phase = 'play' | 'board' | 'launch';
 
-export function UzayRoketi({ onExit, intro }: { onExit: () => void; intro?: string }) {
+export function UzayRoketi() {
+  const { config, q: qIndex, finished, completeQuestion, addMistake, hit, intro } = useStage();
   const voice = useQuestionVoice(intro);
-  const { learned, settings } = useApp();
+  const { learned, settings, progress } = useApp();
+  const skin = rocketSkin(progress.game.equipped);
   const words = useGameWords(2);
   const nextWord = useWordPicker(words);
-  const round = useRound();
   const later = useLater();
+  const [removed, setRemoved] = useState<number[]>([]);
+  const tileEls = useRef(new Map<number, HTMLButtonElement>());
   const [question, setQuestion] = useState<Question | null>(null);
   const [placed, setPlaced] = useState<number[]>([]);
   const [shake, setShake] = useState<number | null>(null);
@@ -37,18 +43,19 @@ export function UzayRoketi({ onExit, intro }: { onExit: () => void; intro?: stri
   const color = (i: number) => (settings.syllableColors ? syllableColor(i) : '#1e293b');
 
   useEffect(() => {
-    if (round.finished) return;
+    if (finished) return;
     const w = nextWord();
     const syl = sylOf(w.text);
-    const extra = syllableDistractors(learned, syl, syl.length >= 3 ? 1 : 2, syl[0]);
+    const extra = syllableDistractors(learned, syl, (syl.length >= 3 ? 1 : 2) + config.extraDistractors, syl[0]);
     setQuestion({ word: w.text, syl, tiles: shuffle([...syl, ...extra]).map((s, id) => ({ id, s })) });
     setPlaced([]);
+    setRemoved([]);
     setPhase('play');
     qMistakes.current = 0;
     const t = setTimeout(() => voice(w.text), 400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [round.q, round.finished]);
+  }, [qIndex, finished]);
 
   // Sahne yerleşimi: platform (sol) → taşlar → roket (sağ)
   const n = question?.syl.length ?? 2;
@@ -65,6 +72,7 @@ export function UzayRoketi({ onExit, intro }: { onExit: () => void; intro?: stri
       setPlaced(next);
       setHopKey((k) => k + 1);
       sfx.jump();
+      hit(t.s);
       void speakSyllable(t.s, { once: true });
       if (next.length === question.syl.length) {
         // astronot rokete biner → geri sayım → fırlatma
@@ -78,25 +86,35 @@ export function UzayRoketi({ onExit, intro }: { onExit: () => void; intro?: stri
           sfx.launch();
           void speak(question.word, { rateFactor: 0.8 });
         }, 1600);
-        later(() => round.completeQuestion(question.word, qMistakes.current), 3700);
+        later(() => completeQuestion(question.word, qMistakes.current), 3700);
       }
     } else {
       sfx.wrong();
       qMistakes.current += 1;
-      round.addMistake();
+      addMistake(expected);
       setShake(t.id);
       later(() => setShake(null), 500);
       void speakSyllable(t.s, { once: true });
     }
   };
 
+  // Kahraman güçleri (sabit oyun: Zaman Bükümü kalp geri getirir)
+  useRegisterPower({
+    moving: false,
+    eliminate: () => {
+      if (!question || phase !== 'play') return null;
+      const rest = question.syl.slice(placed.length);
+      const wrong = question.tiles.filter((t) => !placed.includes(t.id) && !removed.includes(t.id) && !rest.includes(t.s));
+      const target = wrong[Math.floor(Math.random() * wrong.length)];
+      if (!target) return null;
+      return { el: tileEls.current.get(target.id) ?? null, apply: () => setRemoved((r) => [...r, target.id]) };
+    },
+    hint: () => (question && phase === 'play' ? { syl: question.syl, focus: placed.length } : null),
+  });
+
   return (
     <GameFrame
-      title="Uzay Roketi"
-      emoji="🚀"
       color="#4f46e5"
-      round={round}
-      onExit={onExit}
       word={question?.word}
       onListen={() => question && void speak(question.word, { rateFactor: 0.8 })}
     >
@@ -144,7 +162,7 @@ export function UzayRoketi({ onExit, intro }: { onExit: () => void; intro?: stri
                 transition: phase === 'launch' ? 'transform 1.9s cubic-bezier(0.55, 0, 0.9, 0.4)' : undefined,
               }}
             >
-              <Rocket firing={phase === 'launch'} boarded={phase !== 'play'} />
+              <RocketSprite skin={skin} firing={phase === 'launch'} boarded={phase !== 'play'} />
             </div>
 
             {/* astronot */}
@@ -154,7 +172,7 @@ export function UzayRoketi({ onExit, intro }: { onExit: () => void; intro?: stri
                 style={{ left: `${astroPos.x}%`, top: `${astroPos.y}%`, transition: 'left 0.55s ease-out, top 0.55s ease-out', opacity: phase === 'board' ? 0 : 1 }}
               >
                 <div key={hopKey} style={{ animation: hopKey ? 'hop 0.55s ease-out' : undefined }}>
-                  <Astronaut />
+                  <AstronautSprite skin={skin} />
                 </div>
               </div>
             )}
@@ -171,13 +189,17 @@ export function UzayRoketi({ onExit, intro }: { onExit: () => void; intro?: stri
             {question.tiles.map((t) => (
               <button
                 key={t.id}
+                ref={(el) => {
+                  if (el) tileEls.current.set(t.id, el);
+                  else tileEls.current.delete(t.id);
+                }}
                 onClick={() => tap(t)}
-                disabled={placed.includes(t.id) || phase !== 'play'}
+                disabled={placed.includes(t.id) || removed.includes(t.id) || phase !== 'play'}
                 className={`h-20 min-w-24 rounded-2xl bg-white px-4 text-4xl font-bold text-indigo-900 shadow-[0_5px_0_#a5b4fc] ring-2 ring-indigo-200 transition active:translate-y-1 active:shadow-none disabled:opacity-20 sm:h-24 sm:text-5xl ${
                   shake === t.id ? 'animate-shake !bg-rose-100' : ''
                 }`}
               >
-                {t.s}
+                {removed.includes(t.id) ? <span className="text-rose-500">✖</span> : t.s}
               </button>
             ))}
           </div>
@@ -208,45 +230,6 @@ function Meteor({ glow, next }: { glow: boolean; next: boolean }) {
       <circle cx="78" cy="36" r="9" fill="#000" opacity="0.15" />
       <circle cx="88" cy="56" r="5" fill="#000" opacity="0.18" />
       {next && <path d="M12 44 C8 26 28 12 50 14 C70 6 98 14 108 32 C116 48 104 66 82 68 C64 76 38 74 24 64 C14 58 13 52 12 44 Z" fill="none" stroke="#fde047" strokeWidth="4" strokeDasharray="8 6" />}
-    </svg>
-  );
-}
-
-function Astronaut() {
-  return (
-    <svg viewBox="0 0 60 80" className="w-full drop-shadow-lg" aria-hidden>
-      <rect x="12" y="34" width="10" height="26" rx="5" fill="#cbd5e1" />
-      <rect x="16" y="32" width="28" height="32" rx="10" fill="#f8fafc" />
-      <rect x="22" y="40" width="16" height="10" rx="3" fill="#60a5fa" />
-      <circle cx="26" cy="45" r="2" fill="#f43f5e" />
-      <circle cx="33" cy="45" r="2" fill="#facc15" />
-      <rect x="18" y="60" width="10" height="16" rx="4" fill="#f8fafc" />
-      <rect x="32" y="60" width="10" height="16" rx="4" fill="#f8fafc" />
-      <rect x="40" y="36" width="8" height="20" rx="4" fill="#f8fafc" transform="rotate(-25 44 36)" />
-      <circle cx="30" cy="20" r="17" fill="#f8fafc" />
-      <ellipse cx="31" cy="21" rx="12" ry="10" fill="#1e3a8a" />
-      <ellipse cx="27" cy="17" rx="4" ry="3" fill="#fff" opacity="0.6" />
-    </svg>
-  );
-}
-
-function Rocket({ firing, boarded }: { firing: boolean; boarded: boolean }) {
-  return (
-    <svg viewBox="0 0 60 120" className="w-full drop-shadow-xl" aria-hidden>
-      {firing && (
-        <g style={{ transformOrigin: '30px 98px', animation: 'flame 0.12s ease-in-out infinite' }}>
-          <path d="M18 96 Q30 140 42 96 Z" fill="#f97316" />
-          <path d="M23 96 Q30 124 37 96 Z" fill="#fde047" />
-        </g>
-      )}
-      <path d="M10 70 L2 98 L18 90 Z" fill="#dc2626" />
-      <path d="M50 70 L58 98 L42 90 Z" fill="#dc2626" />
-      <path d="M30 4 C46 18 50 44 48 92 H12 C10 44 14 18 30 4 Z" fill="#f1f5f9" />
-      <path d="M30 4 C38 11 43 20 45 30 H15 C17 20 22 11 30 4 Z" fill="#dc2626" />
-      <circle cx="30" cy="48" r="10" fill="#1e3a8a" stroke="#94a3b8" strokeWidth="3" />
-      {boarded && <circle cx="30" cy="48" r="6" fill="#f8fafc" />}
-      {boarded && <ellipse cx="30" cy="49" rx="4" ry="3" fill="#60a5fa" />}
-      <rect x="14" y="88" width="32" height="8" rx="2" fill="#475569" />
     </svg>
   );
 }

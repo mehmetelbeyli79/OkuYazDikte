@@ -58,7 +58,9 @@ OkuYaz/
       ├─ WordSentence.tsx      # C: Kelime ve cümle
       ├─ ReadAloud.tsx         # D: Sesli okuma + telaffuz geri bildirimi
       ├─ Dictation.tsx         # E: Kamera destekli dikte
-      ├─ Games.tsx             # Oyunlar: Dinle ve Bul, Heceleri Birleştir
+      ├─ Games.tsx             # Oyun Merkezi menüsü (+ Dinle ve Bul, Heceleri Birleştir)
+      ├─ StarWorkshop.tsx      # Yıldız Atölyesi (görünüm mağazası)
+      ├─ games/                # GameStageWrapper (harita/can/combo/güç) + 4 oyun
       ├─ VoiceStudio.tsx       # Ses Stüdyosu: öğretmen/veli harf sesi kaydı
       ├─ Badges.tsx, Settings.tsx
 ```
@@ -155,8 +157,8 @@ Ortak kurallar (`src/modules/games/shared.tsx`):
   olduğu için ünsüz tek başına seslendirilmez.
 - **Efektler:** doğru, yanlış, patlama, turbo, roket ve iniş sesleri ile fanfar Web Audio API ile sentezlenir
   (`src/lib/sfx.ts`); ses dosyası yoktur. Yanlış cevap sesi bilinçli olarak yumuşaktır.
-- **Ödül:** bir tur 5 sorudur. En fazla 1 hatayla +15 ⭐, daha fazla hatayla +10 ⭐ verilir ve "Oyun Ustası" sayacı
-  (`counters.games`) bir artar. Her kelime zorlanılan kelimeler listesine de işlenir.
+- **Ödül:** 4 yeni oyunda yıldız bölüm sonunda verilir (aşağıya bakın). Dinle ve Bul ile Heceleri Birleştir soru başına
+  ödül verir. Her kelime zorlanılan kelimeler listesine, her hece zayıf heceler listesine işlenir.
 
 | Oyun | Nasıl oynanır |
 |---|---|
@@ -165,6 +167,40 @@ Ortak kurallar (`src/modules/games/shared.tsx`):
 | 🚀 **Uzay Roketi** | Karışık hecelere doğru sırayla dokunulur; meteor taşları dolar, astronot taştan taşa atlar, kelime tamamlanınca roket fırlar. |
 | 🛸 **Kırlangıç Drone Teslimatı** | İki kip sırayla gelir: *Oku* kipinde pakette kelime yazar, pistlerde resimler vardır. *Dinle* kipinde paket sesli gelir, pistlerde kelimeler yazar. Yanlış pistte drone geri sıçrar. |
 | 👂 Dinle ve Bul · 🧱 Heceleri Birleştir | Önceki oyunlar, değişmeden duruyor. |
+
+### Macera haritası (`src/modules/games/GameStageWrapper.tsx`)
+
+4 yeni oyunun her birinde 10 bölümlük harita vardır. Oyun bileşenleri yalnızca soruları çizer. Can, combo, puan,
+kahraman gücü ve ödülü ortak motor yönetir; oyunlar ona `useStage()` ve `useRegisterPower()` ile bağlanır.
+
+- **Bölümler** (`src/data/stages.ts`): 1. bölüm açıktır; bir bölümü bitirmek sonrakini açar. Bölüm yıldızı kalan
+  cana göre 1–3'tür ve haritada görünür. Bölüm ilerledikçe hız, çeldirici sayısı ve uzun kelime oranı artar
+  (7. bölümden itibaren 4 şerit veya 4 pist). **5. bölüm Ara Görev** (+10 bonus), **10. bölüm Büyük Hazine Sandığı**
+  (+25 bonus) olup daha zordur ve ek konfeti verir.
+- **Can:** 3 kalp vardır, her yanlış 1 kalp götürür. Kalpler bitince "Pes Etmek Yok, Tekrar Dene!" ekranı açılır.
+- **Combo:** üst üste 3 ilk denemede doğru cevap, puanı ×2 yapar (İcat Turbo'su açıksa ×4).
+- **Ödül:** soru puanı + bölüm yıldızı × 2 + bonus. Bu miktar toplam yıldıza (rütbe) ve harcanabilir yıldıza eşit
+  olarak eklenir.
+- **Akıllı tekrar:** zorlanılan kelimeler ve zayıf heceleri içeren kelimeler %40 daha sık gelir.
+
+### Kahramanlar (`src/data/heroes.ts`)
+
+Kahraman Oyun Merkezi'nden veya harita ekranından seçilir. Gücü her bölümde 2 kez kullanılabilir (alt çubuktaki
+"Kahraman Gücünü Kullan").
+
+| Kahraman | Açılma | Güç |
+|---|---|---|
+| İskender, Zaman Okçusu | Açık | **Tam İsabet Oku:** ok animasyonuyla yanlış bir seçeneği eler. |
+| Yiğit, Kod Adı: Kırlangıç | Açık | **Akıllı Drone Taraması:** kelimeyi renkli hecelere ayırır, aranan heceyi parlatıp yavaşça okur. |
+| Sinan & Elif, Mavi Ay Ekibi | 150 ⭐ veya 5. bölüm | **Zaman Bükümü:** hareketli oyunlarda (araba, balon) 10 sn %50 yavaşlatır. Sabit oyunlarda (roket, drone) 1 kalp geri getirir. |
+| Aslan & Selim, Kırlangıç İcat Ekibi | 300 ⭐ veya 10. bölüm | **İcat Kalkanı & Turbo:** ilk kalp kaybını engeller ve combo çarpanını ×4 yapar. |
+
+### Yıldız Atölyesi (`#/garaj`, `src/modules/StarWorkshop.tsx`, `src/data/shopItems.ts`)
+
+Oyunlarda kazanılan harcanabilir yıldızlarla araba, drone ve roket ile astronot görünümleri alınır. Her araç için
+3 görünüm vardır: ilki ücretsiz, diğerleri 40 ⭐ ve 90 ⭐. Harcamak toplam yıldızı ve rütbeyi düşürmez. Seçilen görünüm
+oyunda kullanılır. Bölüm yıldızları, seçili kahraman, sahip olunan ve takılı görünümler ile zayıf heceler
+`localStorage` içinde saklanır (veri sürümü 4; eski kayıtlar otomatik taşınır).
 
 **Zorlandığı kelimeler:** okuma, dikte ve oyunlardaki hatalar kaydedilir. Bu kelimeler %40 olasılıkla daha sık sorulur ve
 Ayarlar › Veli / Öğretmen Raporu'nda listelenir; doğru yapıldıkça listeden düşer.

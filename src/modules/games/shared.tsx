@@ -1,26 +1,20 @@
 /**
- * Oyun Merkezi ortak altyapısı.
+ * Oyun Merkezi ortak altyapısı (bölüm motoru: GameStageWrapper).
  *
  * MÜFREDAT KİLİDİ: Oyunlardaki her kelime, hece ve harf yalnızca çocuğun seçili MEB harf
  * gruplarından gelir (availableWords + usesOnly). Çeldirici heceler de öğrenilen harflerle üretilir.
  * Ünsüzler hiçbir oyunda tek başına seslendirilmez: oyun birimleri hece veya kelimedir.
  *
- * ÖDÜL: Bir tur = 5 soru. Tur bitince en fazla 1 hata → +15 ⭐, daha fazla hata → +10 ⭐ ve
- * "Oyun Ustası" rozetinin sayacı (counters.games) bir artar.
+ * ÖDÜL: bölüm sonunda GameStageWrapper verir (puan + bölüm yıldızı + bonus).
  */
-import { ArrowLeft, RotateCcw, Volume2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Volume2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useApp } from '../../context/AppContext';
 import { isVowel, usesOnly, type WordItem } from '../../data/mebCurriculum';
-import { confettiBurst } from '../../lib/celebrate';
-import { sfx } from '../../lib/sfx';
 import { speak } from '../../lib/speech';
 import { pick, shuffle, syllabify, trLower } from '../../lib/turkish';
 import { availableWords } from '../../lib/wordEngine';
-
-export const QUESTIONS_PER_ROUND = 5;
-export const STARS_GREAT = 15;
-export const STARS_GOOD = 10;
+import { useStage } from './GameStageWrapper';
 
 export const sylOf = (w: string) => syllabify(trLower(w)).map((s) => s.replace("'", ''));
 
@@ -55,9 +49,13 @@ export function syllableDistractors(learned: string[], exclude: string[], count:
   return ordered.slice(0, count);
 }
 
-/** Tur içinde tekrar etmeyen kelime seçici; zorlanılan kelimelere öncelik verir */
+/**
+ * Bölüm içinde tekrar etmeyen kelime seçici. AKILLI TEKRAR: zorlanılan kelimeler ve zayıf
+ * heceleri içeren kelimeler %40 daha sık gelir. İleri bölümlerde (preferLong) uzun kelimeler öne çıkar.
+ */
 export function useWordPicker(words: WordItem[]) {
-  const { weak } = useApp();
+  const { weak, weakSyllables } = useApp();
+  const { config } = useStage();
   const used = useRef(new Set<string>());
   return useCallback(() => {
     let pool = words.filter((w) => !used.current.has(w.text));
@@ -65,154 +63,48 @@ export function useWordPicker(words: WordItem[]) {
       used.current.clear();
       pool = words;
     }
-    const weakHere = pool.filter((w) => weak.includes(w.text));
+    if (config.preferLong) {
+      const long = pool.filter((w) => sylOf(w.text).length >= 3);
+      if (long.length && Math.random() < 0.7) pool = long;
+    }
+    const weakSyl = new Set(weakSyllables);
+    const weakHere = pool.filter((w) => weak.includes(w.text) || sylOf(w.text).some((s) => weakSyl.has(s)));
     const w = (weakHere.length && Math.random() < 0.4 ? pick(weakHere) : pick(pool))!;
     used.current.add(w.text);
     return w;
-  }, [words, weak]);
-}
-
-export interface RoundState {
-  /** 0 tabanlı soru sırası */
-  q: number;
-  mistakes: number;
-  finished: boolean;
-  earned: number;
-  /** Bir soru bitti (doğru cevaplandı) */
-  completeQuestion: (word: string, mistakesInQuestion: number) => void;
-  addMistake: () => void;
-  restart: () => void;
-}
-
-/** 5 soruluk tur: bitince yıldız + oyun sayacı */
-export function useRound(): RoundState {
-  const { award, recordPractice } = useApp();
-  const [q, setQ] = useState(0);
-  const [mistakes, setMistakes] = useState(0);
-  const [finished, setFinished] = useState(false);
-  const [earned, setEarned] = useState(0);
-  const mistakesRef = useRef(0);
-  const qRef = useRef(0);
-  const doneRef = useRef(false);
-
-  // Yan etkiler (yıldız, ses) state güncelleyicisinin DIŞINDA: StrictMode'da çift ödül olmasın
-  const completeQuestion = useCallback(
-    (word: string, mistakesInQuestion: number) => {
-      if (doneRef.current) return;
-      recordPractice(word, mistakesInQuestion === 0);
-      const next = qRef.current + 1;
-      if (next >= QUESTIONS_PER_ROUND) {
-        doneRef.current = true;
-        const stars = mistakesRef.current <= 1 ? STARS_GREAT : STARS_GOOD;
-        setEarned(stars);
-        setFinished(true);
-        award(stars, 'games');
-        sfx.win();
-        confettiBurst();
-        return;
-      }
-      qRef.current = next;
-      setQ(next);
-    },
-    [award, recordPractice],
-  );
-
-  const addMistake = useCallback(() => {
-    mistakesRef.current += 1;
-    setMistakes(mistakesRef.current);
-  }, []);
-
-  const restart = useCallback(() => {
-    mistakesRef.current = 0;
-    qRef.current = 0;
-    doneRef.current = false;
-    setMistakes(0);
-    setQ(0);
-    setFinished(false);
-    setEarned(0);
-  }, []);
-
-  return { q, mistakes, finished, earned, completeQuestion, addMistake, restart };
+  }, [words, weak, weakSyllables, config.preferLong]);
 }
 
 interface FrameProps {
-  title: string;
-  emoji: string;
-  color: string;
-  round: RoundState;
   /** Büyük "Tekrar Dinle" düğmesi */
   onListen: () => void;
   /** Hedefin yazılı/ipuçlu gösterimi (eksik heceli kelime vb.) */
   prompt?: ReactNode;
-  onExit: () => void;
   /** Sorulan kelime (yalnızca otomatik testler için data-word özniteliği) */
   word?: string;
+  color: string;
   children: ReactNode;
 }
 
-/** Ortak oyun çerçevesi: başlık, ilerleme noktaları, Tekrar Dinle, tur sonu ekranı */
-export function GameFrame({ title, emoji, color, round, onListen, prompt, onExit, word, children }: FrameProps) {
-  const { q, finished, earned, mistakes, restart } = round;
-  useEffect(() => {
-    if (finished) {
-      const t = setTimeout(() => void speak(`Tur bitti! ${earned} yıldız kazandın. ${earned === STARS_GREAT ? 'Neredeyse hatasız, harikasın!' : 'Çok güzel çalıştın!'}`, { pitch: 1.15 }), 600);
-      return () => clearTimeout(t);
-    }
-  }, [finished, earned]);
-
+/** Oyun alanı çerçevesi: Tekrar Dinle + ipucu + oyun. Başlık/can/combo GameStageWrapper'da. */
+export function GameFrame({ onListen, prompt, word, color, children }: FrameProps) {
+  const { finished } = useStage();
   return (
-    <section className="card space-y-3 !p-3 sm:!p-5" data-word={word}>
-      <div className="flex flex-wrap items-center gap-2">
-        <button onClick={onExit} className="btn-secondary !px-3 !py-2 !text-base" aria-label="Oyunlara dön">
-          <ArrowLeft size={20} /> Oyunlar
+    <div className="space-y-3" data-word={word}>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <button
+          onClick={onListen}
+          disabled={finished}
+          className="flex items-center gap-2 rounded-full px-6 py-3 text-2xl font-bold text-white shadow-[0_6px_0_rgb(0_0_0/0.25)] transition active:translate-y-1 active:shadow-none"
+          style={{ background: color }}
+          aria-label="Tekrar dinle"
+        >
+          <Volume2 size={34} /> Tekrar Dinle
         </button>
-        <h2 className="flex items-center gap-2 text-2xl font-bold" style={{ color }}>
-          <span aria-hidden>{emoji}</span> {title}
-        </h2>
-        <ol className="ml-auto flex gap-1.5" aria-label={`Soru ${Math.min(q + 1, QUESTIONS_PER_ROUND)} / ${QUESTIONS_PER_ROUND}`}>
-          {Array.from({ length: QUESTIONS_PER_ROUND }, (_, i) => (
-            <li
-              key={i}
-              className={`h-4 w-4 rounded-full transition ${i < q || finished ? 'bg-amber-400' : i === q ? 'scale-125 ring-4' : 'bg-slate-200'}`}
-              style={i === q && !finished ? { background: color, ['--tw-ring-color' as string]: color + '44' } : undefined}
-            />
-          ))}
-        </ol>
+        {prompt}
       </div>
-
-      {!finished && (
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <button
-            onClick={onListen}
-            className="flex items-center gap-2 rounded-full px-6 py-3 text-2xl font-bold text-white shadow-[0_6px_0_rgb(0_0_0/0.25)] transition active:translate-y-1 active:shadow-none"
-            style={{ background: color }}
-            aria-label="Tekrar dinle"
-          >
-            <Volume2 size={34} /> Tekrar Dinle
-          </button>
-          {prompt}
-        </div>
-      )}
-
-      {finished ? (
-        <div className="flex flex-col items-center gap-3 py-8 text-center">
-          <p className="text-6xl">🏆</p>
-          <p className="text-3xl font-bold text-slate-800">Tur tamamlandı!</p>
-          <p className="flex items-center gap-2 rounded-full bg-amber-100 px-5 py-2 text-3xl font-bold text-amber-700">⭐ +{earned}</p>
-          <p className="text-slate-500">{mistakes === 0 ? 'Hiç hata yapmadın!' : `${mistakes} kez yeniden denedin.`}</p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <button onClick={onExit} className="btn-secondary">
-              <ArrowLeft /> Başka oyun
-            </button>
-            <button onClick={restart} className="btn-primary">
-              <RotateCcw /> Yeni tur
-            </button>
-          </div>
-        </div>
-      ) : (
-        children
-      )}
-    </section>
+      {children}
+    </div>
   );
 }
 

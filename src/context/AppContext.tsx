@@ -2,6 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { lettersUpTo } from '../data/mebCurriculum';
 import { BADGES, type BadgeDef, type ProgressCounters } from '../data/badges';
 import { HERO_RANKS, rankIndexFor, type HeroRank } from '../data/heroRanks';
+import { DEFAULT_HERO_ID } from '../data/heroes';
+import { FREE_ITEMS, itemById, type ShopSlot } from '../data/shopItems';
+import { GAME_IDS, STAGE_COUNT, type GameId } from '../data/stages';
 import type { AnalyzerConfig } from '../lib/handwriting';
 import { setSpeechPrefs } from '../lib/speech';
 
@@ -27,6 +30,21 @@ export interface PracticeStat {
   last: string;
 }
 
+/** Oyun Merkezi ilerlemesi (macera haritası, kahraman, atölye) */
+export interface GameProgress {
+  /** Harcanabilir yıldız: oyunlardan kazanılan yıldız kadar artar; Atölye'de harcanır (rütbe yıldızı düşmez) */
+  spendableStars: number;
+  /** Oyun → bölüm yıldızları (indeks 0 = 1. bölüm; 0 = oynanmadı, 1–3 = kazanılan yıldız) */
+  stages: Partial<Record<GameId, number[]>>;
+  heroId: string;
+  /** Satın alınan görünümler */
+  owned: string[];
+  /** Yuvada takılı görünüm */
+  equipped: Partial<Record<ShopSlot, string>>;
+  /** Oyunlarda yanlış yapılan heceler (zayıf halka) */
+  weakSyllables: Record<string, { ok: number; miss: number }>;
+}
+
 export interface Progress {
   stars: number;
   streak: number;
@@ -34,10 +52,20 @@ export interface Progress {
   badges: string[];
   counters: ProgressCounters;
   practice: Record<string, PracticeStat>;
+  game: GameProgress;
 }
 
+const DEFAULT_GAME: GameProgress = {
+  spendableStars: 0,
+  stages: {},
+  heroId: DEFAULT_HERO_ID,
+  owned: [...FREE_ITEMS],
+  equipped: {},
+  weakSyllables: {},
+};
+
 interface PersistedState {
-  version: 3;
+  version: 4;
   settings: Settings;
   progress: Progress;
 }
@@ -45,7 +73,7 @@ interface PersistedState {
 const STORAGE_KEY = 'okuyaz:v1';
 
 const DEFAULT_STATE: PersistedState = {
-  version: 3,
+  version: 4,
   settings: {
     childName: '',
     currentLetter: 'l',
@@ -63,6 +91,7 @@ const DEFAULT_STATE: PersistedState = {
     badges: [],
     counters: { tracing: 0, reading: 0, dictation: 0, syllables: 0, games: 0 },
     practice: {},
+    game: DEFAULT_GAME,
   },
 };
 
@@ -80,19 +109,56 @@ function load(): PersistedState {
     if ((parsed.version ?? 1) < 2 && settings.analyzer.provider === 'mock') settings.analyzer.provider = 'manual';
     // v2 → v3: varsayılan artık "önce kendisi okusun" (otomatik); büyük yine düzeltebilir
     if ((parsed.version ?? 1) < 3 && settings.analyzer.provider === 'manual') settings.analyzer.provider = 'otomatik';
+    // v3 → v4: Oyun Merkezi ilerlemesi eklendi (eski kayıtlar varsayılanlarla tamamlanır)
+    const g = parsed.progress?.game;
+    const game: GameProgress = {
+      ...DEFAULT_GAME,
+      ...g,
+      spendableStars: Math.max(0, Number(g?.spendableStars) || 0),
+      stages: sanitizeStages(g?.stages),
+      owned: [...new Set([...FREE_ITEMS, ...(Array.isArray(g?.owned) ? g.owned : [])])],
+      equipped: { ...g?.equipped },
+      weakSyllables: { ...g?.weakSyllables },
+    };
     return {
-      version: 3,
+      version: 4,
       settings,
       progress: {
         ...DEFAULT_STATE.progress,
         ...parsed.progress,
         counters: { ...DEFAULT_STATE.progress.counters, ...parsed.progress?.counters },
         practice: { ...parsed.progress?.practice },
+        game,
       },
     };
   } catch {
     return DEFAULT_STATE;
   }
+}
+
+function sanitizeStages(raw: unknown): GameProgress['stages'] {
+  const out: GameProgress['stages'] = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const id of GAME_IDS) {
+    const arr = (raw as Record<string, unknown>)[id];
+    if (Array.isArray(arr)) out[id] = Array.from({ length: STAGE_COUNT }, (_, i) => Math.max(0, Math.min(3, Number(arr[i]) || 0)));
+  }
+  return out;
+}
+
+/** Tamamlanan en yüksek bölüm (tüm oyunlarda) — kahraman kilitleri için */
+export function maxStageReached(game: GameProgress): number {
+  let max = 0;
+  for (const id of GAME_IDS) (game.stages[id] ?? []).forEach((s, i) => s > 0 && (max = Math.max(max, i + 1)));
+  return max;
+}
+
+/** Oyunda açık olan son bölüm (1 tabanlı): ilk tamamlanmamış bölüm */
+export function unlockedStage(game: GameProgress, id: GameId): number {
+  const arr = game.stages[id] ?? [];
+  let n = 1;
+  while (n < STAGE_COUNT && (arr[n - 1] ?? 0) > 0) n++;
+  return n;
 }
 
 const today = () => new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD (yerel saat)
@@ -135,6 +201,16 @@ interface AppContextValue {
   /** Bir kelime/cümlede başarılı mı oldu? (tekrar listesi için) */
   recordPractice: (text: string, ok: boolean) => void;
   resetProgress: () => void;
+  /** Bölüm bitti: yıldız (rütbe + harcanabilir), oyun sayacı, bölüm yıldızı kaydı */
+  completeStage: (game: GameId, stage: number, stageStars: number, earned: number) => void;
+  selectHero: (id: string) => void;
+  /** Satın al ve tak; yetersiz bakiye/sahipse false */
+  buyItem: (id: string) => boolean;
+  equipItem: (id: string) => void;
+  /** Oyunlarda hece doğru/yanlış kaydı (zayıf halka) */
+  recordSyllable: (syl: string, ok: boolean) => void;
+  /** Zorlanılan heceler, en zorlu önce */
+  weakSyllables: string[];
   newBadges: BadgeDef[];
   dismissBadges: () => void;
   /** Yeni ulaşılan kahraman rütbesi (kutlama penceresi için); yoksa null */
@@ -188,6 +264,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       let p = touchStreak(s.progress);
       p = { ...p, stars: p.stars + Math.max(0, stars) };
       if (counter) p = { ...p, counters: { ...p.counters, [counter]: p.counters[counter] + 1 } };
+      // Oyun yıldızları Yıldız Atölyesi'nde de harcanabilir (toplam/rütbe yıldızı düşmez)
+      if (counter === 'games') p = { ...p, game: { ...p.game, spendableStars: p.game.spendableStars + Math.max(0, stars) } };
       return { ...s, progress: withBadges(p, s.settings) };
     });
   }, []);
@@ -202,12 +280,81 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const completeStage = useCallback((gameId: GameId, stage: number, stageStars: number, earned: number) => {
+    setState((s) => {
+      let p = touchStreak(s.progress);
+      const prev = p.game.stages[gameId] ?? Array<number>(STAGE_COUNT).fill(0);
+      const stages = { ...p.game.stages, [gameId]: prev.map((v, i) => (i === stage - 1 ? Math.max(v, stageStars) : v)) };
+      p = {
+        ...p,
+        stars: p.stars + Math.max(0, earned),
+        counters: { ...p.counters, games: p.counters.games + 1 },
+        game: { ...p.game, stages, spendableStars: p.game.spendableStars + Math.max(0, earned) },
+      };
+      return { ...s, progress: withBadges(p, s.settings) };
+    });
+  }, []);
+
+  const selectHero = useCallback((id: string) => {
+    setState((s) => ({ ...s, progress: { ...s.progress, game: { ...s.progress.game, heroId: id } } }));
+  }, []);
+
+  const buyItem = useCallback((id: string) => {
+    const item = itemById(id);
+    const g = stateRef.current.progress.game;
+    if (!item || g.owned.includes(id) || g.spendableStars < item.price) return false;
+    setState((s) => {
+      const gg = s.progress.game;
+      if (gg.owned.includes(id) || gg.spendableStars < item.price) return s;
+      return {
+        ...s,
+        progress: {
+          ...s.progress,
+          game: { ...gg, spendableStars: gg.spendableStars - item.price, owned: [...gg.owned, id], equipped: { ...gg.equipped, [item.slot]: id } },
+        },
+      };
+    });
+    return true;
+  }, []);
+
+  const equipItem = useCallback((id: string) => {
+    const item = itemById(id);
+    if (!item) return;
+    setState((s) =>
+      s.progress.game.owned.includes(id)
+        ? { ...s, progress: { ...s.progress, game: { ...s.progress.game, equipped: { ...s.progress.game.equipped, [item.slot]: id } } } }
+        : s,
+    );
+  }, []);
+
+  const recordSyllable = useCallback((syl: string, ok: boolean) => {
+    const key = syl.trim().toLocaleLowerCase('tr-TR');
+    if (!key) return;
+    setState((s) => {
+      const ws = s.progress.game.weakSyllables;
+      const prev = ws[key] ?? { ok: 0, miss: 0 };
+      const next = { ok: prev.ok + (ok ? 1 : 0), miss: prev.miss + (ok ? 0 : 1) };
+      return { ...s, progress: { ...s.progress, game: { ...s.progress.game, weakSyllables: { ...ws, [key]: next } } } };
+    });
+  }, []);
+
   const resetProgress = useCallback(() => {
     setState((s) => ({ ...s, progress: DEFAULT_STATE.progress }));
   }, []);
 
   const learned = useMemo(() => lettersUpTo(state.settings.currentLetter), [state.settings.currentLetter]);
   const weak = useMemo(() => weakWords(state.progress.practice), [state.progress.practice]);
+  const weakSyllables = useMemo(
+    () =>
+      Object.entries(state.progress.game.weakSyllables)
+        .filter(([, v]) => v.miss > v.ok)
+        .sort((a, b) => b[1].miss - b[1].ok - (a[1].miss - a[1].ok))
+        .map(([k]) => k),
+    [state.progress.game.weakSyllables],
+  );
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -219,12 +366,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       award,
       recordPractice,
       resetProgress,
+      completeStage,
+      selectHero,
+      buyItem,
+      equipItem,
+      recordSyllable,
+      weakSyllables,
       newBadges,
       dismissBadges: () => setNewBadges([]),
       rankUp,
       dismissRankUp: () => setRankUp(null),
     }),
-    [state, learned, weak, updateSettings, award, recordPractice, resetProgress, newBadges, rankUp],
+    [state, learned, weak, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, rankUp],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

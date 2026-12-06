@@ -21,7 +21,8 @@ const TILES: Tile[] = [
   { route: 'kelimeler', emoji: '🧩', title: 'Kelime ve Cümle', spoken: 'Kelime ve cümle. Öğrendiğin harflerle kelimeler oku.', bg: 'bg-emerald-400', shadow: '#047857' },
   { route: 'okuma', emoji: '🎤', title: 'Sesli Oku', spoken: 'Sesli oku. Kelimeyi bana yüksek sesle oku.', bg: 'bg-sky-400', shadow: '#0369a1' },
   { route: 'dikte', emoji: '📷', title: 'Dikte', spoken: 'Dikte. Dinle, defterine yaz, fotoğrafını çek.', bg: 'bg-violet-400', shadow: '#6d28d9' },
-  { route: 'oyunlar', emoji: '🎮', title: 'Oyunlar', spoken: 'Oyunlar. Dinle ve bul, heceleri birleştir.', bg: 'bg-teal-400', shadow: '#0f766e' },
+  { route: 'oyunlar', emoji: '🎮', title: 'Oyunlar', spoken: 'Oyunlar. Kahramanını seç, macera haritasında bölüm bölüm ilerle.', bg: 'bg-teal-400', shadow: '#0f766e' },
+  { route: 'garaj', emoji: '🛠️', title: 'Yıldız Atölyesi', spoken: 'Yıldız Atölyesi. Oyunlarda kazandığın yıldızlarla araba, drone ve roket görünümleri al.', bg: 'bg-orange-400', shadow: '#c2410c' },
   { route: 'rozetler', emoji: '🏆', title: 'Rozetlerim', spoken: 'Rozetlerim. Kazandığın yıldızlara ve rozetlere bak.', bg: 'bg-pink-400', shadow: '#be185d' },
 ];
 

@@ -1,4 +1,8 @@
 import { ArrowLeft, ArrowRight, Volume2 } from 'lucide-react';
+import { HeroChip, HeroPicker } from '../components/HeroPicker';
+import { GameStageWrapper, useGameMapSummary } from './games/GameStageWrapper';
+import { STAGE_COUNT, type GameId } from '../data/stages';
+import { navigate } from '../hooks/useHashRoute';
 import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { TopBar } from '../components/TopBar';
@@ -17,7 +21,7 @@ import { availableWords } from '../lib/wordEngine';
 import type { WordItem } from '../data/mebCurriculum';
 
 type Game = 'araba' | 'balon' | 'roket' | 'drone' | 'bul' | 'hece';
-const INSTRUCTION = 'Oyun Merkezine hoş geldin! Bir oyun seç. Her turda beş soru var. Turu bitirince on ya da on beş yıldız kazanırsın.';
+const INSTRUCTION = 'Oyun Merkezine hoş geldin! Kahramanını seç, sonra bir oyun seç. Her oyunda on bölümlük bir macera haritası var. Bölümleri geçtikçe yıldız kazanırsın.';
 
 interface GameCard {
   id: Game;
@@ -29,20 +33,27 @@ interface GameCard {
   /** En az kaç heceli kelime gerekir */
   minSyl: number;
   speech: string;
+  /** Macera haritasının arka planı */
+  mapBg?: string;
+  color?: string;
+  Comp?: () => React.JSX.Element;
 }
 
 const GAMES: GameCard[] = [
-  { id: 'araba', title: 'Hece Arabası', emoji: '🏎️', desc: 'Doğru hecenin şeridine geç, turbo yap!', bg: 'from-rose-400 to-orange-400', minSyl: 2, speech: 'Hece Arabası. Kelimeyi dinle. Eksik heceyi bul ve arabayı o hecenin şeridine sür.' },
-  { id: 'balon', title: 'Uçan Balonlar', emoji: '🎈', desc: 'Hece balonlarını sırayla patlat!', bg: 'from-pink-400 to-fuchsia-500', minSyl: 2, speech: 'Uçan Balonlar. Kelimeyi dinle. Kelimenin hecelerini sırayla patlat.' },
-  { id: 'roket', title: 'Uzay Roketi', emoji: '🚀', desc: 'Hece köprüsünü kur, roketi fırlat!', bg: 'from-indigo-500 to-violet-600', minSyl: 2, speech: 'Uzay Roketi. Heceleri doğru sırayla seç, astronot taşlardan atlayıp rokete binsin.' },
-  { id: 'drone', title: 'Drone Teslimatı', emoji: '🛸', desc: 'Kelime paketini doğru piste indir!', bg: 'from-sky-400 to-cyan-500', minSyl: 1, speech: 'Kırlangıç Drone Teslimatı. Paketteki kelimeyi oku ya da dinle, dronu doğru piste indir.' },
+  { id: 'araba', mapBg: 'from-lime-200 via-emerald-200 to-emerald-400', color: '#e11d48', Comp: HeceArabasi,  title: 'Hece Arabası', emoji: '🏎️', desc: 'Doğru hecenin şeridine geç, turbo yap!', bg: 'from-rose-400 to-orange-400', minSyl: 2, speech: 'Hece Arabası. Kelimeyi dinle. Eksik heceyi bul ve arabayı o hecenin şeridine sür.' },
+  { id: 'balon', mapBg: 'from-sky-200 via-pink-100 to-fuchsia-200', color: '#db2777', Comp: UcanBalonlar,  title: 'Uçan Balonlar', emoji: '🎈', desc: 'Hece balonlarını sırayla patlat!', bg: 'from-pink-400 to-fuchsia-500', minSyl: 2, speech: 'Uçan Balonlar. Kelimeyi dinle. Kelimenin hecelerini sırayla patlat.' },
+  { id: 'roket', mapBg: 'from-indigo-900 via-violet-700 to-indigo-400', color: '#4f46e5', Comp: UzayRoketi,  title: 'Uzay Roketi', emoji: '🚀', desc: 'Hece köprüsünü kur, roketi fırlat!', bg: 'from-indigo-500 to-violet-600', minSyl: 2, speech: 'Uzay Roketi. Heceleri doğru sırayla seç, astronot taşlardan atlayıp rokete binsin.' },
+  { id: 'drone', mapBg: 'from-sky-300 via-cyan-100 to-lime-200', color: '#0284c7', Comp: DroneTeslimat,  title: 'Drone Teslimatı', emoji: '🛸', desc: 'Kelime paketini doğru piste indir!', bg: 'from-sky-400 to-cyan-500', minSyl: 1, speech: 'Kırlangıç Drone Teslimatı. Paketteki kelimeyi oku ya da dinle, dronu doğru piste indir.' },
   { id: 'bul', title: 'Dinle ve Bul', emoji: '👂', desc: 'Duyduğun kelimeye dokun.', bg: 'from-teal-400 to-emerald-500', minSyl: 1, speech: 'Dinle ve Bul. Duyduğun kelimeye dokun.' },
   { id: 'hece', title: 'Heceleri Birleştir', emoji: '🧱', desc: 'Heceleri dizip kelimeyi kur.', bg: 'from-amber-400 to-yellow-500', minSyl: 2, speech: 'Heceleri Birleştir. Heceleri sırayla dizerek kelimeyi kur.' },
 ];
 
+const STAGE_GAMES: Game[] = ['araba', 'balon', 'roket', 'drone'];
+
 export function Games() {
-  const { learned } = useApp();
+  const { learned, progress } = useApp();
   const [game, setGame] = useState<Game | null>(null);
+  const [pickHero, setPickHero] = useState(false);
   useSpeakOnMount(INSTRUCTION);
   const words = availableWords(learned, { includeNames: false });
   const multi = words.filter((w) => syllabify(w.text).length >= 2).length;
@@ -51,14 +62,13 @@ export function Games() {
     setGame(null);
   };
 
-  const intro = (id: Game) => GAMES.find((g) => g.id === id)?.speech;
   const open = (g: GameCard) => {
     sfx.correct();
     setGame(g.id);
-    // Yeni oyunlar yönergeyi ilk kelimeyle birlikte kendileri okur
     if (g.id === 'bul' || g.id === 'hece') void speak(g.speech);
     else stopSpeaking();
   };
+  const card = GAMES.find((g) => g.id === game);
 
   return (
     <>
@@ -66,14 +76,18 @@ export function Games() {
       <div className="page space-y-4">
         {words.length < 3 ? (
           <EmptyLetters />
-        ) : game === 'araba' ? (
-          <HeceArabasi onExit={exit} intro={intro('araba')} />
-        ) : game === 'balon' ? (
-          <UcanBalonlar onExit={exit} intro={intro('balon')} />
-        ) : game === 'roket' ? (
-          <UzayRoketi onExit={exit} intro={intro('roket')} />
-        ) : game === 'drone' ? (
-          <DroneTeslimat onExit={exit} intro={intro('drone')} />
+        ) : card?.Comp ? (
+          <GameStageWrapper
+            key={card.id}
+            game={card.id as GameId}
+            title={card.title}
+            emoji={card.emoji}
+            color={card.color!}
+            mapBg={card.mapBg!}
+            instruction={card.speech}
+            Game={card.Comp}
+            onExit={exit}
+          />
         ) : game === 'bul' || game === 'hece' ? (
           <>
             <button onClick={exit} className="btn-secondary !px-3 !py-2 !text-base">
@@ -83,6 +97,15 @@ export function Games() {
           </>
         ) : (
           <>
+            <div className="flex flex-wrap items-center gap-3">
+              <HeroChip onClick={() => setPickHero(true)} />
+              <button
+                onClick={() => navigate('garaj')}
+                className="flex items-center gap-2 rounded-full bg-gradient-to-r from-orange-400 to-amber-400 px-4 py-3 text-lg font-bold text-white shadow-[0_5px_0_#c2410c] active:translate-y-1 active:shadow-none"
+              >
+                🛠️ Yıldız Atölyesi <span className="rounded-full bg-white/90 px-2 text-amber-700">⭐ {progress.game.spendableStars}</span>
+              </button>
+            </div>
             <p className="rounded-2xl bg-white/70 px-4 py-2 text-center text-slate-600">
               Oyunlarda yalnızca öğrendiğin harfler var: <b className="text-slate-800">{learned.join(' ')}</b>
             </p>
@@ -95,9 +118,7 @@ export function Games() {
                     onClick={() => (locked ? void speak('Bu oyun için biraz daha harf öğrenelim.') : open(g))}
                     className={`relative flex min-h-40 flex-col items-center justify-center gap-1 overflow-hidden rounded-3xl bg-gradient-to-br p-4 text-center text-white shadow-[0_6px_0_rgb(0_0_0/0.18)] transition active:translate-y-1 active:shadow-none ${g.bg} ${locked ? 'opacity-50 grayscale' : ''}`}
                   >
-                    {['araba', 'balon', 'roket', 'drone'].includes(g.id) && (
-                      <span className="absolute right-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-xs font-bold text-amber-600">⭐ +10/+15</span>
-                    )}
+                    {STAGE_GAMES.includes(g.id) && <MapBadge game={g.id as GameId} />}
                     <span className="text-6xl drop-shadow sm:text-7xl">{g.emoji}</span>
                     <span className="text-xl font-bold drop-shadow sm:text-2xl">{g.title}</span>
                     <span className="text-sm font-bold text-white/90 sm:text-base">{g.desc}</span>
@@ -108,7 +129,19 @@ export function Games() {
           </>
         )}
       </div>
+      {pickHero && <HeroPicker onClose={() => setPickHero(false)} />}
     </>
+  );
+}
+
+/** Kart köşesinde macera haritası ilerlemesi */
+function MapBadge({ game }: { game: GameId }) {
+  const { stage, stars } = useGameMapSummary(game);
+  return (
+    <span className="absolute inset-x-2 top-2 flex justify-between gap-1 text-xs font-bold">
+      <span className="rounded-full bg-white/90 px-2 py-0.5 text-slate-700">🗺️ {stage}/{STAGE_COUNT}</span>
+      <span className="rounded-full bg-white/90 px-2 py-0.5 text-amber-600">⭐ {stars}/{STAGE_COUNT * 3}</span>
+    </span>
   );
 }
 
