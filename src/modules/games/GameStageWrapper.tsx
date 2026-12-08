@@ -11,7 +11,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { unlockedStage, useApp } from '../../context/AppContext';
 import { HeroAvatar } from '../../components/HeroAvatar';
 import { HeroChip, HeroPicker } from '../../components/HeroPicker';
-import { heroById, POWER_USES_PER_STAGE, SAIL_BONUS, TIME_WARP_MS, TIME_WARP_SCALE } from '../../data/heroes';
+import { FREEZE_MS, heroById, POWER_USES_PER_STAGE, SAIL_BONUS, TIME_WARP_MS, TIME_WARP_SCALE } from '../../data/heroes';
 import {
   COMBO_AT,
   MAX_HEARTS,
@@ -445,6 +445,64 @@ function StageRun({ game, emoji, color, n, instruction, Game, onWin, onLose, onM
         void speak(`Rüzgârlı yelken! ${SAIL_BONUS} bonus yıldız! Serilerde yıldızların dört katı!`);
         return;
       }
+      case 'miknatis': {
+        const first = h.eliminate?.();
+        if (!first) {
+          void speak('Çekilecek yanlış seçenek kalmadı!');
+          return;
+        }
+        consume();
+        sfx.power();
+        first.apply();
+        flash('🧲 Süper Mıknatıs!', 'power');
+        void speak('Süper mıknatıs! Yanlışlar çekiliyor!');
+        // kalan yanlışları birer birer çek (oyun her elemeden sonra gücü yeni durumla yeniden kaydeder)
+        [380, 760].forEach((ms) =>
+          later(() => {
+            const next = powerRef.current.eliminate?.();
+            if (next) {
+              sfx.pop();
+              next.apply();
+            }
+          }, ms),
+        );
+        return;
+      }
+      case 'buz': {
+        if (h.moving) {
+          if (timeScaleRef.current < 1) return;
+          consume();
+          sfx.timeWarp();
+          void speak('Buz ışını! Zaman dondu!');
+          timeScaleRef.current = 0;
+          const end = Date.now() + FREEZE_MS;
+          setWarpLeft(Math.ceil(FREEZE_MS / 1000));
+          const tick = () => {
+            const left = Math.ceil((end - Date.now()) / 1000);
+            if (left <= 0) {
+              timeScaleRef.current = 1;
+              setWarpLeft(0);
+              sfx.timeResume();
+              return;
+            }
+            setWarpLeft(left);
+            later(tick, 250);
+          };
+          later(tick, 250);
+        } else {
+          if (st.shield) {
+            void speak('Buz kalkanın zaten açık!');
+            return;
+          }
+          consume();
+          sfx.shield();
+          st.shield = true;
+          setShield(true);
+          flash('🧊 Buz kalkanı açık!', 'power');
+          void speak('Buz kalkanı! Bir hatada seni koruyacak.');
+        }
+        return;
+      }
       case 'bilgelik': {
         const target = h.eliminate?.();
         const info = h.hint?.();
@@ -534,9 +592,11 @@ function StageRun({ game, emoji, color, n, instruction, Game, onWin, onLose, onM
         {/* Zaman Bükümü: mavi zaman dalgası */}
         {warpLeft > 0 && (
           <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
-            <div className="absolute inset-0 animate-pulse bg-indigo-500/15 ring-8 ring-inset ring-indigo-400/60" />
+            <div className={`absolute inset-0 animate-pulse ring-8 ring-inset ${hero.power === 'buz' ? 'bg-cyan-200/30 ring-cyan-300/80' : 'bg-indigo-500/15 ring-indigo-400/60'}`} />
             <div className="absolute left-1/2 top-1/2 h-[140%] w-[140%] -translate-x-1/2 -translate-y-1/2 animate-spin-slow rounded-full bg-[repeating-radial-gradient(circle,transparent_0_28px,rgb(99_102_241/0.18)_28px_36px)]" />
-            <span className="absolute right-3 top-3 rounded-full bg-indigo-600 px-3 py-1 text-lg font-bold text-white shadow">⏳ {warpLeft}</span>
+            <span className={`absolute right-3 top-3 rounded-full px-3 py-1 text-lg font-bold text-white shadow ${hero.power === 'buz' ? 'bg-cyan-600' : 'bg-indigo-600'}`}>
+              {hero.power === 'buz' ? '🧊' : '⏳'} {warpLeft}
+            </span>
           </div>
         )}
 

@@ -7,7 +7,7 @@ import type { AvatarKind } from '../data/heroes';
  * Bilge Baykuş ayrı çizimlerdir.
  */
 
-type HairStyle = 'kirpi' | 'kisa' | 'kivircik' | 'oruk' | 'kep';
+type HairStyle = 'kirpi' | 'kisa' | 'kivircik' | 'oruk' | 'kep' | 'atkuyrugu';
 
 interface KidProps {
   x: number;
@@ -40,6 +40,7 @@ function Kid({ x, y, s = 1, skin, hair, style, shirt, look = 0, extra, front }: 
           <circle cx="21" cy="-6" r="4" fill="#3b82f6" />
         </g>
       )}
+      {style === 'atkuyrugu' && <path d="M14 -16 C34 -18 38 6 30 26 C26 12 22 2 12 -6 Z" fill={hair} />}
       <circle cx="0" cy="0" r="22" fill={skin} />
       <circle cx="-22" cy="2" r="4.5" fill={skin} />
       <circle cx="22" cy="2" r="4.5" fill={skin} />
@@ -56,6 +57,12 @@ function Kid({ x, y, s = 1, skin, hair, style, shirt, look = 0, extra, front }: 
         </g>
       )}
       {style === 'oruk' && <path d="M-22 2 C-24 -20 -10 -25 0 -25 C10 -25 24 -20 22 2 C20 -10 12 -14 4 -15 C0 -10 -8 -8 -22 2 Z" fill={hair} />}
+      {style === 'atkuyrugu' && (
+        <g>
+          <path d="M-22 0 C-24 -20 -10 -26 0 -25 C14 -25 24 -16 22 0 C18 -12 8 -15 -4 -13 C-10 -10 -16 -6 -22 0 Z" fill={hair} />
+          <circle cx="16" cy="-16" r="4" fill="#f472b6" />
+        </g>
+      )}
       {style === 'kep' && (
         <g>
           <path d="M-22 -4 C-22 -22 22 -22 22 -4 Z" fill={hair} />
@@ -302,6 +309,84 @@ function Scene({ kind, uid }: { kind: AvatarKind; uid: string }) {
           <path d="M0 104 Q15 98 30 104 T60 104 T90 104 T120 104 V120 H0 Z" fill="#38bdf8" opacity="0.85" />
         </>
       );
+    case 'efe':
+      return (
+        <>
+          {/* şimşekler */}
+          <path d="M20 14 L28 14 L22 26 L30 26 L16 44 L20 30 L12 30 Z" fill="#fde047" opacity="0.9" />
+          <path d="M96 20 L103 20 L98 30 L105 30 L93 45 L96 34 L90 34 Z" fill="#fde047" opacity="0.9" />
+          <Kid
+            x={60}
+            y={60}
+            skin="#eab68c"
+            hair="#1c1917"
+            style="kirpi"
+            shirt="#dc2626"
+            look={0}
+            extra={<path d="M-24 34 C-40 50 -44 70 -36 80 L36 80 C44 70 40 50 24 34 Z" fill="#facc15" />}
+            front={
+              <g>
+                {/* şimşek desenli atkı */}
+                <path d="M-14 30 C-6 36 6 36 14 30 L16 36 C6 42 -6 42 -16 36 Z" fill="#facc15" stroke="#a16207" strokeWidth="1.5" />
+                <path d="M-2 38 L4 38 L0 44 L5 44 L-3 54 L-1 46 L-5 46 Z" fill="#fde047" stroke="#a16207" strokeWidth="1" />
+                {/* gözde şimşek maskesi */}
+                <path d="M-18 -2 C-10 -7 10 -7 18 -2 L16 5 C8 2 -8 2 -16 5 Z" fill="#1e3a8a" opacity="0.85" />
+                <ellipse cx="-8" cy="1.5" rx="3.5" ry="3" fill="#fff" />
+                <ellipse cx="8" cy="1.5" rx="3.5" ry="3" fill="#fff" />
+                <circle cx="-8" cy="1.8" r="1.8" fill="#1e293b" />
+                <circle cx="8" cy="1.8" r="1.8" fill="#1e293b" />
+                {/* mıknatıs eldiven */}
+                <g transform="translate(30 40) rotate(-20)">
+                  <path d="M-8 -10 V2 A8 8 0 0 0 8 2 V-10 H3 V2 A3 3 0 0 1 -3 2 V-10 Z" fill="#dc2626" />
+                  <rect x="-8" y="-14" width="5" height="4" fill="#e5e7eb" />
+                  <rect x="3" y="-14" width="5" height="4" fill="#e5e7eb" />
+                </g>
+              </g>
+            }
+          />
+        </>
+      );
+    case 'ada':
+      return (
+        <>
+          {/* buz kristalleri */}
+          {[
+            [22, 24],
+            [98, 30],
+            [100, 92],
+          ].map(([x, y]) => (
+            <g key={x} transform={`translate(${x} ${y})`} stroke="#ecfeff" strokeWidth="2" strokeLinecap="round">
+              <path d="M0 -7 V7 M-6 -3.5 L6 3.5 M-6 3.5 L6 -3.5" />
+            </g>
+          ))}
+          <Kid
+            x={56}
+            y={60}
+            skin="#f3c9a5"
+            hair="#7c2d12"
+            style="atkuyrugu"
+            shirt="#0891b2"
+            look={1}
+            front={
+              <g>
+                {/* mucit gözlüğü */}
+                <rect x="-20" y="-14" width="40" height="5" rx="2.5" fill="#334155" />
+                <circle cx="-9" cy="-12" r="6" fill="#a5f3fc" stroke="#334155" strokeWidth="2.5" />
+                <circle cx="9" cy="-12" r="6" fill="#a5f3fc" stroke="#334155" strokeWidth="2.5" />
+                {/* yakada şimşek */}
+                <path d="M-2 40 L4 40 L0 46 L5 46 L-3 56 L-1 48 L-5 48 Z" fill="#fde047" />
+                {/* buz ışını tabancası */}
+                <g transform="translate(30 38) rotate(-15)">
+                  <rect x="-6" y="-4" width="20" height="8" rx="3" fill="#e2e8f0" stroke="#334155" strokeWidth="1.5" />
+                  <rect x="-4" y="3" width="5" height="9" rx="2" fill="#334155" />
+                  <circle cx="16" cy="0" r="4" fill="#67e8f9" />
+                  <path d="M20 0 H32" stroke="#a5f3fc" strokeWidth="3" strokeLinecap="round" strokeDasharray="3 3" />
+                </g>
+              </g>
+            }
+          />
+        </>
+      );
     case 'bilge':
       return (
         <g transform="translate(60 64)">
@@ -345,6 +430,8 @@ const BG: Record<AvatarKind, [string, string]> = {
   defne: ['#fce7f3', '#db2777'],
   deniz: ['#e0f2fe', '#0369a1'],
   bilge: ['#ddd6fe', '#3b0764'],
+  efe: ['#fef9c3', '#dc2626'],
+  ada: ['#cffafe', '#0e7490'],
 };
 
 interface Props {

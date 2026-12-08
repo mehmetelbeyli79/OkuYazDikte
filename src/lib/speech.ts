@@ -28,6 +28,8 @@ let repeatSyllables = true;
 let preferredVoice = '';
 export type VoiceGender = 'erkek' | 'kadin' | 'farketmez';
 let preferredGender: VoiceGender = 'erkek';
+/** Ses kalınlığı çarpanı (1 = doğal; 0.7 civarı kadın sesini kalınlaştırır) */
+let userPitch = 1;
 let trVoice: SpeechSynthesisVoice | null = null;
 const voiceListeners = new Set<() => void>();
 
@@ -104,7 +106,8 @@ export const ttsSupported = () => nativeTtsAvailable() || typeof speechSynthesis
 export const hasTurkishVoice = () => nativeTtsAvailable() || trVoice !== null;
 export const turkishVoiceName = () => (nativeTtsAvailable() ? 'Android yerel ses' : trVoice?.name ?? null);
 
-export function setSpeechPrefs(p: { rate?: number; voiceName?: string; repeatSyllables?: boolean; gender?: VoiceGender }) {
+export function setSpeechPrefs(p: { rate?: number; voiceName?: string; repeatSyllables?: boolean; gender?: VoiceGender; pitch?: number }) {
+  if (p.pitch !== undefined) userPitch = Math.min(1.4, Math.max(0.5, p.pitch));
   if (p.gender !== undefined && p.gender !== preferredGender) {
     preferredGender = p.gender;
     pickVoice();
@@ -193,7 +196,8 @@ async function ttsSpeak(text: string, rate: number, pitch: number): Promise<void
     }
   }
   // Doğal (sinirsel) seslerde perde oynamak sesi yapay yapar
-  const finalPitch = isNaturalVoice(trVoice) ? 1 : pitch;
+  // Doğal seslerde yalnızca kullanıcının kalınlık ayarı uygulanır (ek perde oyunu sesi yapay yapar)
+  const finalPitch = Math.min(2, Math.max(0.1, isNaturalVoice(trVoice) ? userPitch : pitch * userPitch));
   return new Promise<void>((resolve) => {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -493,4 +497,9 @@ export async function requestMicPermission(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Şu an kullanılan cihaz sesinin cinsiyeti (Android'de adından anlaşılamayabilir: null) */
+export function currentVoiceGender(): 'erkek' | 'kadin' | null {
+  return trVoice ? voiceGender(trVoice) : null;
 }

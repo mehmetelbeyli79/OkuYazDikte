@@ -7,8 +7,8 @@
  * Değerleri değiştirmek kayıtlı ilerlemeyi bozmaz.
  */
 
-export type HeroPower = 'isabet' | 'tarama' | 'zaman' | 'kalkan' | 'tamir' | 'cifte' | 'yelken' | 'bilgelik';
-export type AvatarKind = 'iskender' | 'yigit' | 'mavi-ay' | 'icat' | 'tikir' | 'defne' | 'deniz' | 'bilge';
+export type HeroPower = 'isabet' | 'tarama' | 'zaman' | 'kalkan' | 'tamir' | 'cifte' | 'yelken' | 'bilgelik' | 'miknatis' | 'buz';
+export type AvatarKind = 'iskender' | 'yigit' | 'mavi-ay' | 'icat' | 'tikir' | 'defne' | 'deniz' | 'bilge' | 'efe' | 'ada';
 
 export interface Hero {
   /** Kalıcı kimlik (değiştirmeyin; seçili kahraman bununla saklanır) */
@@ -35,6 +35,8 @@ export const TIME_WARP_MS = 10_000;
 export const TIME_WARP_SCALE = 0.5;
 /** Rüzgârlı Yelken: anında verilen bonus puan */
 export const SAIL_BONUS = 5;
+/** Buz Işını: hareketli oyunlarda zamanın tamamen durduğu süre */
+export const FREEZE_MS = 6_000;
 
 export const HEROES: Hero[] = [
   {
@@ -141,6 +143,33 @@ export const HEROES: Hero[] = [
     powerDesc: 'Bir yanlış seçeneği siler ve aranan kelimeyi hece hece yavaşça fısıldar.',
     unlockStars: 650,
     unlockStage: 10,
+  },
+  // ---- Şimşek Takımı (özgün süper kahramanlar)
+  {
+    id: 'efe',
+    name: 'Efe',
+    title: 'Şimşek Takımı Kaptanı',
+    story: 'Şimşek desenli atkısıyla mahallenin en hızlı koşucusu. Süper mıknatıs eldiveni yanlış olan her şeyi kendine çeker.',
+    avatar: 'efe',
+    color: '#ca8a04',
+    power: 'miknatis',
+    powerName: 'Süper Mıknatıs',
+    powerDesc: 'Yanlış seçeneklerin hepsini (en çok üç tane) mıknatısıyla çekip oyundan çıkarır.',
+    unlockStars: 120,
+    unlockStage: 4,
+  },
+  {
+    id: 'ada',
+    name: 'Ada',
+    title: 'Şimşek Takımı Mucidi',
+    story: 'Kendi yaptığı buz ışını tabancasıyla zamanı bile dondurabilen dâhi mucit. Takımın planlarını hep o hazırlar.',
+    avatar: 'ada',
+    color: '#0891b2',
+    power: 'buz',
+    powerName: 'Buz Işını',
+    powerDesc: 'Hareketli oyunlarda zamanı 6 saniye tamamen dondurur. Hareketsiz oyunlarda seni bir hataya karşı buz kalkanıyla korur.',
+    unlockStars: 300,
+    unlockStage: 7,
   },
 ];
 

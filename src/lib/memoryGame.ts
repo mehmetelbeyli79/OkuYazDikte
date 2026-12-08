@@ -19,6 +19,8 @@ export const FRIENDS: Face[] = [
   { id: 'defne', name: 'Defne ile Pamuk', kind: 'hero', avatar: 'defne' },
   { id: 'deniz', name: 'Kaptan Deniz', kind: 'hero', avatar: 'deniz' },
   { id: 'bilge', name: 'Bilge Baykuş', kind: 'hero', avatar: 'bilge' },
+  { id: 'efe', name: 'Efe', kind: 'hero', avatar: 'efe' },
+  { id: 'ada', name: 'Ada', kind: 'hero', avatar: 'ada' },
 ];
 
 /** Mahalle oyuncakları ve sokak hayatı */

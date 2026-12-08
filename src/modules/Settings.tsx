@@ -19,6 +19,7 @@ import {
   speak,
   speakSyllable,
   turkishVoiceName,
+  currentVoiceGender,
   voiceGender,
   voiceQualityLabel,
   type VoiceGender,
@@ -103,8 +104,10 @@ export function Settings() {
             />
           </label>
           <GenderPicker />
+          <CurrentVoice />
           <VoicePicker />
           <MaleVoiceHelp />
+          <PitchSlider />
           <CloudVoicePanel />
           <label className="flex items-center gap-3">
             <input type="checkbox" className="h-6 w-6 accent-violet-600" checked={settings.repeatSyllables} onChange={(e) => updateSettings({ repeatSyllables: e.target.checked })} />
@@ -494,8 +497,16 @@ function MaleVoiceHelp() {
   return (
     <div className="rounded-2xl bg-amber-50 p-3 text-sm text-slate-700 ring-2 ring-amber-200" data-voice-help>
       <p className="mb-1 font-bold text-amber-900">
-        Bu cihazda adından {isMale ? 'erkek' : 'kadın'} olduğu anlaşılan Türkçe ses bulunamadı. Şunları deneyebilirsiniz:
+        {isMale ? 'Erkek' : 'Kadın'} sesi seçili, ama bu cihazda {isMale ? 'erkek' : 'kadın'} Türkçe ses yüklü değil. Uygulama cihazda olmayan bir sesi
+        çalamaz; bu yüzden cihazın kendi sesi geliyor. Şunlardan birini yapın:
       </p>
+      {isMale && (
+        <p className="mb-2">
+          <b>En kolay yol:</b> aşağıdaki <b>Ses kalınlığı</b> ayarını “Kalın”a çekin (sesi erkek sesine yaklaştırır) ya da hemen{' '}
+          <QuickDeepen /> düğmesine basın. <b>En doğal erkek ses</b> için <b>Bulut sesi</b>ni açın (Google AI Studio’dan ücretsiz Gemini
+          anahtarı gerekir).
+        </p>
+      )}
       {platform === 'android' ? (
         <ol className="list-decimal space-y-1 pl-5">
           <li>
@@ -594,5 +605,63 @@ function MicSection() {
         )}
       </div>
     </section>
+  );
+}
+
+/** Şu an çalan cihaz sesi ve tipi: seçim ile uyuşmuyorsa açıkça söyler */
+function CurrentVoice() {
+  const { settings } = useApp();
+  const name = turkishVoiceName();
+  const g = currentVoiceGender();
+  if (!name) return null;
+  const mismatch = settings.voiceGender !== 'farketmez' && g !== null && g !== settings.voiceGender;
+  return (
+    <p className={`rounded-xl px-3 py-2 text-sm ${mismatch ? 'bg-rose-50 text-rose-800 ring-2 ring-rose-200' : 'bg-slate-50 text-slate-600'}`} data-current-voice>
+      Şu an çalan ses: <b>{name}</b> {g === 'erkek' ? '(👨 erkek)' : g === 'kadin' ? '(👩 kadın)' : '(tipi telefon ayarına bağlı)'}
+      {mismatch && ' — seçtiğiniz tipte ses bu cihazda yok, aşağıya bakın.'}
+    </p>
+  );
+}
+
+function QuickDeepen() {
+  const { updateSettings } = useApp();
+  return (
+    <button
+      onClick={() => {
+        updateSettings({ voicePitch: 0.72 });
+        setTimeout(() => void speak(SAMPLE, { ttsOnly: true }), 80);
+      }}
+      className="mx-1 inline-flex items-center gap-1 rounded-full bg-amber-500 px-3 py-1 font-bold text-white"
+      data-deepen
+    >
+      🔊 Sesi kalınlaştır
+    </button>
+  );
+}
+
+/** Ses kalınlığı: perde ayarı (cihaz sesinin tipini değiştiremez ama kalınlaştırabilir) */
+function PitchSlider() {
+  const { settings, updateSettings } = useApp();
+  return (
+    <label className="block">
+      <span className="text-slate-600">
+        Ses kalınlığı: {settings.voicePitch < 0.95 ? 'kalın' : settings.voicePitch > 1.05 ? 'ince' : 'doğal'} ({settings.voicePitch.toFixed(2)})
+      </span>
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-bold text-slate-500">Kalın</span>
+        <input
+          type="range"
+          min={0.6}
+          max={1.3}
+          step={0.02}
+          value={settings.voicePitch}
+          onChange={(e) => updateSettings({ voicePitch: parseFloat(e.target.value) })}
+          onPointerUp={() => void speak(SAMPLE, { ttsOnly: true })}
+          className="w-full accent-teal-600"
+          aria-label="Ses kalınlığı"
+        />
+        <span className="text-sm font-bold text-slate-500">İnce</span>
+      </div>
+    </label>
   );
 }

@@ -37,6 +37,8 @@ export interface ExtraProgress {
   saklambac: number[];
   /** Saklambaç'ta en az bir kez bulunan tayfa üyeleri (kahraman kimlikleri) */
   friendsFound: string[];
+  /** Lokumcu Dükkânı: seviye başına sonuç (0 = oynanmadı, 1 = bitti, 2 = ipucusuz bitti) */
+  lokum: number[];
 }
 
 export const DEFAULT_EXTRA: ExtraProgress = {
@@ -53,6 +55,7 @@ export const DEFAULT_EXTRA: ExtraProgress = {
   cesmeLevel: 0,
   saklambac: [],
   friendsFound: [],
+  lokum: [],
 };
 
 export interface BadgeCtx {
@@ -87,10 +90,12 @@ const letterIndex = (c: BadgeCtx) => LETTER_ORDER.indexOf(c.currentLetter);
 const stageDone = (c: BadgeCtx, game: string, n: number) => (c.stages[game]?.[n - 1] ?? 0) > 0;
 
 /** Kahramanların hepsi (rozet: Kahraman Takımı) */
-export const ALL_HERO_IDS = ['iskender', 'yigit', 'mavi-ay', 'icat', 'tikir', 'defne', 'deniz', 'bilge'];
+export const ALL_HERO_IDS = ['iskender', 'yigit', 'mavi-ay', 'icat', 'tikir', 'defne', 'deniz', 'bilge', 'efe', 'ada'];
 const powers = (c: BadgeCtx, id: string) => c.extra.powerUses[id] ?? 0;
 const totalPowers = (c: BadgeCtx) => Object.values(c.extra.powerUses).reduce((a, b) => a + b, 0);
 const saklambacDone = (c: BadgeCtx) => c.extra.saklambac.filter((v) => v > 0).length;
+const lokumDone = (c: BadgeCtx) => c.extra.lokum.filter((v) => v > 0).length;
+const lokumClean = (c: BadgeCtx) => c.extra.lokum.filter((v) => v >= 2).length;
 const saklambacPerfect = (c: BadgeCtx) => c.extra.saklambac.filter((v) => v >= 3).length;
 const maxStage = (c: BadgeCtx) =>
   Math.max(0, ...Object.values(c.stages).map((a) => (a ? a.reduce((m, v, i) => (v > 0 ? i + 1 : m), 0) : 0)));
@@ -164,7 +169,7 @@ export const BADGES: BadgeDef[] = [
   { id: 'saklambac-10', category: 'oyun', emoji: '🏘️', title: 'Saklambaç Ustası', description: 'Saklambaç’ta 10 bölüm bitirdin.', earned: (c) => saklambacDone(c) >= 10 },
   { id: 'saklambac-20', category: 'oyun', emoji: '🗝️', title: 'Mahallenin Hafızası', description: 'Saklambaç’ın 20 bölümünün hepsini bitirdin.', earned: (c) => saklambacDone(c) >= 20 },
   { id: 'fil-hafizasi', category: 'oyun', emoji: '🐘', title: 'Fil Hafızası', description: 'Saklambaç’ta 5 bölümü 3 yıldızla bitirdin.', earned: (c) => saklambacPerfect(c) >= 5 },
-  { id: 'tayfa-bulundu', category: 'oyun', emoji: '🔎', title: 'Bütün Tayfayı Buldum', description: 'Saklambaç’ta 8 kahramanın hepsini buldun.', earned: (c) => ALL_HERO_IDS.every((h) => c.extra.friendsFound.includes(h)) },
+  { id: 'tayfa-bulundu', category: 'oyun', emoji: '🔎', title: 'Bütün Tayfayı Buldum', description: 'Saklambaç’ta bütün kahramanları buldun.', earned: (c) => ALL_HERO_IDS.every((h) => c.extra.friendsFound.includes(h)) },
   { id: 'cesme-20', category: 'oyun', emoji: '💧', title: 'Su Mühendisi', description: 'Çeşme Yolu’nda 20 bahçeyi suladın.', earned: (c) => c.extra.cesmeLevel >= 20 },
   { id: 'oyun-50', category: 'oyun', emoji: '🥇', title: 'Oyun Şampiyonu', description: '50 oyun turu tamamladın.', earned: (c) => c.counters.games >= 50 },
   { id: 'combo-20', category: 'oyun', emoji: '☄️', title: 'Ateş Topu', description: 'Oyunlarda üst üste 20 doğru cevap verdin.', earned: (c) => c.extra.bestStreak >= 20 },
@@ -175,6 +180,19 @@ export const BADGES: BadgeDef[] = [
   { id: 'pamuk-dostu', category: 'kahraman', emoji: '🐈', title: 'Pamuk’un En İyi Dostu', description: 'Pamuk’un patisini 30 kez kullandın.', earned: (c) => powers(c, 'defne') >= 30 },
   { id: 'bogaz-kaptani', category: 'kahraman', emoji: '⚓', title: 'Boğaz Kaptanı', description: 'Kaptan Deniz ile 30 kez yelken açtın.', earned: (c) => powers(c, 'deniz') >= 30 },
   { id: 'baykus-bilgesi', category: 'kahraman', emoji: '📚', title: 'Baykuş Bilgesi', description: 'Bilge Baykuş’un fısıltısını 30 kez dinledin.', earned: (c) => powers(c, 'bilge') >= 30 },
-  { id: 'tayfa-toplandi', category: 'kahraman', emoji: '🎉', title: 'Tayfa Toplandı', description: '8 kahramanın hepsinin kilidini açtın.', earned: (c) => HEROES.every((h) => isHeroUnlocked(h, c.stars, maxStage(c))) },
-  { id: 'kahraman-takimi', category: 'kahraman', emoji: '🤝', title: 'Kahraman Takımı', description: '8 kahramanın gücünü en az bir kez kullandın.', earned: (c) => ALL_HERO_IDS.every((h) => powers(c, h) >= 1) },
+  { id: 'tayfa-toplandi', category: 'kahraman', emoji: '🎉', title: 'Tayfa Toplandı', description: 'Bütün kahramanların kilidini açtın.', earned: (c) => HEROES.every((h) => isHeroUnlocked(h, c.stars, maxStage(c))) },
+  // — Şimşek Takımı (özgün karakterler: Efe ve Ada) —
+  { id: 'simsek-cagri', category: 'kahraman', emoji: '⚡', title: 'Şimşek Çağrısı', description: 'Şimşek Takımı’ndan Efe’nin kilidini açtın.', earned: (c) => isHeroUnlocked(HEROES.find((h) => h.id === 'efe')!, c.stars, maxStage(c)) },
+  { id: 'miknatis-ustasi', category: 'kahraman', emoji: '🧲', title: 'Mıknatıs Ustası', description: 'Efe’nin Süper Mıknatıs’ını 10 kez kullandın.', earned: (c) => powers(c, 'efe') >= 10 },
+  { id: 'buz-ustasi', category: 'kahraman', emoji: '🧊', title: 'Buz Ustası', description: 'Ada’nın Buz Işını ile zamanı 10 kez dondurdun.', earned: (c) => powers(c, 'ada') >= 10 },
+  { id: 'simsek-takimi', category: 'kahraman', emoji: '🌩️', title: 'Şimşek Takımı', description: 'Efe ve Ada’nın güçlerini en az 5’er kez kullandın.', earned: (c) => powers(c, 'efe') >= 5 && powers(c, 'ada') >= 5 },
+  { id: 'yildirim-kaptan', category: 'kahraman', emoji: '🦸', title: 'Yıldırım Kaptan', description: 'Efe’nin mıknatısını 30 kez kullandın.', earned: (c) => powers(c, 'efe') >= 30 },
+  { id: 'kutup-mucidi', category: 'kahraman', emoji: '❄️', title: 'Kutup Mucidi', description: 'Ada’nın Buz Işını’nı 30 kez kullandın.', earned: (c) => powers(c, 'ada') >= 30 },
+  // — Lokumcu Dükkânı —
+  { id: 'lokum-1', category: 'oyun', emoji: '🍬', title: 'Çırak Lokumcu', description: 'Lokumcu Dükkânı’nın ilk kavanozlarını dizdin.', earned: (c) => lokumDone(c) >= 1 },
+  { id: 'lokum-10', category: 'oyun', emoji: '🫙', title: 'Kalfa Lokumcu', description: 'Lokumcu Dükkânı’nda 10 seviye bitirdin.', earned: (c) => lokumDone(c) >= 10 },
+  { id: 'lokum-20', category: 'oyun', emoji: '❓', title: 'Gizem Çözücü', description: 'Lokumcu Dükkânı’nda 20 seviye bitirdin; sırada gizemli kutular var!', earned: (c) => lokumDone(c) >= 20 },
+  { id: 'lokum-30', category: 'oyun', emoji: '🏪', title: 'Usta Lokumcu', description: 'Lokumcu Dükkânı’nın 30 seviyesinin hepsini bitirdin.', earned: (c) => lokumDone(c) >= 30 },
+  { id: 'lokum-ipucusuz', category: 'oyun', emoji: '🧠', title: 'Kendi Başıma', description: 'Lokumcu Dükkânı’nda 10 seviyeyi hiç ipucu almadan bitirdin.', earned: (c) => lokumClean(c) >= 10 },
+  { id: 'kahraman-takimi', category: 'kahraman', emoji: '🤝', title: 'Kahraman Takımı', description: 'Bütün kahramanların gücünü en az bir kez kullandın.', earned: (c) => ALL_HERO_IDS.every((h) => powers(c, h) >= 1) },
 ];

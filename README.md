@@ -39,7 +39,7 @@ OkuYaz/
    │  ├─ storiesAndListening.ts # Hikâyeler, dinleme metinleri, kelime merdivenleri (harf kilitli)
    │  ├─ dailyTasks.ts         # Günlük 3 görev havuzu ve tarih tohumlu seçim
    │  ├─ heroes.ts             # 8 kahraman ve güçleri
-   │  └─ badges.ts             # 68 rozet, 4 kategori
+   │  └─ badges.ts             # 79 rozet, 4 kategori
    ├─ lib/
    │  ├─ turkish.ts            # Heceleme, normalizasyon, Levenshtein, okuma değerlendirme
    │  ├─ speech.ts             # TTS + konuşma tanıma (Web Speech API / Capacitor yerel eklenti)
@@ -179,6 +179,7 @@ Ortak kurallar (`src/modules/games/shared.tsx`):
 | 🔗 **İkiz Kelime** | Soldaki heceli kelime sağdaki bitişik ikizine bağlanır; doğru eşleşme parlayan enerji çizgisiyle birleşir. |
 | ⛲ **Çeşme Yolu** (rahatlatıcı) | Kelimesiz, süresiz, cansız bulmaca. Taş kanallar döndürülür; çeşmenin suyu bütün bahçeye ulaşınca laleler açar. 30 bahçe (3×3 → 7×7), bölüm başına 3 ipucu, isteğe bağlı sakin müzik, yeni bahçe başına +2 ⭐. Mantık: `src/lib/pipePuzzle.ts` (tohumlu, her seviye çözülebilir). |
 | 🙈 **Çınar Sokağı Saklambaç** (rahatlatıcı) | Kelimesiz hafıza oyunu. Tayfa (8 özgün kahraman) ve mahalle oyuncakları evlerin kapılarının ardına saklanır; iki kapı açılır, aynıları eşleşir. 20 sokak (3 → 12 çift); ilk 15 sokakta "ebe sayarken" kapılar kısa süre açık kalır. Hamle sayısına göre 1–3 yıldız; yeni sokak +2 ⭐, ilk 3 yıldız +1 ⭐. Mantık: `src/lib/memoryGame.ts`. |
+| 🍬 **Lokumcu Dükkânı** (bulmaca) | Kelimesiz renk ayırma bulmacası. Karışan lokumlar kavanozlara çeşit çeşit dizilir; lokum yalnızca boş kavanoza ya da aynı çeşidin üstüne gider. 30 seviye (3 → 10 çeşit, her zaman 2 boş kavanoz); 21. seviyeden sonra alttaki lokumlar "?" gizemli kutuda başlar. Sınırsız geri alma, seviye başına 3 ipucu (çözücüden gelir). Yeni seviye +2 ⭐, ipucusuz bitirince +1 ⭐. Mantık: `src/lib/lokumPuzzle.ts` (tohumlu, çözücü ile her seviye çözülebilir). |
 | 👂 Dinle ve Bul · 🧱 Heceleri Birleştir | Önceki oyunlar, değişmeden duruyor. |
 
 ### Macera haritası (`src/modules/games/GameStageWrapper.tsx`)
@@ -211,8 +212,11 @@ Kahraman Oyun Merkezi'nden veya harita ekranından seçilir. Gücü her bölümd
 | Defne & Pamuk, Büyüteçli Kaşifler | 220 ⭐ veya 6. bölüm | **Pamuk’un Patisi:** iki yanlış seçeneği birden eler. |
 | Kaptan Deniz, Boğaz’ın Minik Kaptanı | 420 ⭐ veya 8. bölüm | **Rüzgârlı Yelken:** hemen +5 puan verir ve bölüm boyunca combo çarpanını ×4 yapar. |
 | Bilge Baykuş, Gece Kütüphanecisi | 650 ⭐ veya 10. bölüm | **Baykuş Fısıltısı:** bir yanlışı eler ve aranan kelimeyi hece hece fısıldar. |
+| Efe, Şimşek Takımı Kaptanı | 120 ⭐ veya 4. bölüm | **Süper Mıknatıs:** yanlış seçenekleri art arda üç kez çekip eler. |
+| Ada, Şimşek Takımı Mucidi | 300 ⭐ veya 7. bölüm | **Buz Işını:** hareketli oyunlarda zamanı 6 saniye dondurur; diğerlerinde kalkan takar. |
 
-Son dört kahraman "Çınar Sokağı Tayfası"dır; tüm karakterler, adlar ve çizimler bu uygulamaya özgündür.
+Tıkır, Defne, Deniz ve Bilge "Çınar Sokağı Tayfası"; Efe ile Ada "Şimşek Takımı"dır. Tüm karakterler, adlar ve
+çizimler bu uygulamaya özgündür (televizyon karakterleri telif nedeniyle kullanılmaz).
 Rozetler sayfasında "Kahramanlarım" vitrini her kahramanın gücünün kaç kez kullanıldığını gösterir.
 
 ### Yıldız Atölyesi (`#/garaj`, `src/modules/StarWorkshop.tsx`, `src/data/shopItems.ts`)
@@ -251,7 +255,7 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   "Yazdır / PDF" yalnızca kağıdı basar (`@media print`).
 - **Günlük 3 Görev (ana sayfa):** görevler her gün tarihe göre seçilir (`src/data/dailyTasks.ts`). Üçü bitince
   Günlük Sürpriz Sandık açılır (+50 ⭐).
-- **Rozetler:** 68 rozet, 4 kategori (Çınar Sokağı Tayfası'na özel 16 rozet dahil) (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim) ve renkli SVG
+- **Rozetler:** 79 rozet, 4 kategori (Çınar Sokağı Tayfası, Şimşek Takımı ve Lokumcu Dükkânı rozetleri dahil) (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim) ve renkli SVG
   madalyalar. Veri sürümü 5'tir; eski kayıtlar otomatik taşınır.
 
 ## Kahraman Yolculuğu (rütbeler)
@@ -262,7 +266,7 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   değiştirmek tüm kayıtlara anında uygulanır.
 - **Rozetler sayfası:** 5 istatistik kartı aynen durur. Altında rütbe kartı yer alır: SVG amblem ve sonraki rütbeye
   kalan yıldızı gösteren animasyonlu ilerleme çubuğu. Onun altında rütbe vitrini (kazanılanlar altın çerçeveli,
-  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 68 rozet bulunur. 10 rütbe vardır: son üçü Altın Kalem Ustası (1700), Lale Bahçesi Bilgesi (2300) ve
+  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 79 rozet bulunur. 10 rütbe vardır: son üçü Altın Kalem Ustası (1700), Lale Bahçesi Bilgesi (2300) ve
   Selçuklu Yıldızı (3000).
 - **Üst çubuk:** yıldız göstergesinin yanında rütbe etiketi görünür.
 - **Rütbe atlama:** konfeti, Web Audio fanfarı ve sesli "Tebrikler! Yeni Kahraman Rütbesi Kazandın!" penceresi açılır.
@@ -305,6 +309,9 @@ npx cap open android
   Emel, Yelda, Google Türkçe → kadın). Android Chrome tek bir "Türkçe" ses verir; onun tipi telefonun Metin okuma
   çıkışı ayarından seçilir. iPhone/iPad'de çoğu zaman yalnızca kadın sesi (Yelda) vardır; erkek ses için bulut sesi
   (Achird/Puck) ya da Ses Stüdyosu kullanılır. Ayarlar bu adımları cihaza göre gösterir.
+- **Şu an konuşan ses ve ses kalınlığı:** Ayarlar, gerçekte hangi sesin konuştuğunu gösterir ve erkek seçildiği hâlde
+  cihazda yalnızca kadın sesi varsa uyarır. "Sesi kalınlaştır" düğmesi ve ses kalınlığı kaydırıcısı (0.6–1.3) cihaz
+  sesini daha kalın okutur; gerçek erkek ses için cihaz ayarı ya da bulut sesi gerekir.
 - **Mikrofon:** Ayarlar › Mikrofon bölümünde izin durumu, "Mikrofon iznini iste" ve "Mikrofonu dene" düğmeleri ile
   iPad/iPhone, Android ve bilgisayar için adım adım izin talimatı vardır.
 - Ses Stüdyosu kayıtları her zaman önceliklidir.

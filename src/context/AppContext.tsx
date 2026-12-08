@@ -29,6 +29,8 @@ export interface Settings {
   cloudVoiceName: string;
   /** İstenen ses tipi: cihazda o tipte ses varsa önce o seçilir */
   voiceGender: VoiceGender;
+  /** Ses kalınlığı (1 = doğal, küçük = kalın) */
+  voicePitch: number;
 }
 
 /** Kelime bazında başarı kaydı — zorlanılan kelimeler daha sık sorulur ve veli raporunda görünür */
@@ -98,6 +100,7 @@ const DEFAULT_STATE: PersistedState = {
     cloudVoice: false,
     cloudVoiceName: '',
     voiceGender: 'erkek',
+    voicePitch: 1,
   },
   progress: {
     stars: 0,
@@ -151,6 +154,7 @@ function load(): PersistedState {
       cesmeLevel: Math.max(0, Math.floor(Number(x?.cesmeLevel) || 0)),
       saklambac: Array.isArray(x?.saklambac) ? x.saklambac.map((v: unknown) => Math.max(0, Math.min(3, Number(v) || 0))) : [],
       friendsFound: Array.isArray(x?.friendsFound) ? x.friendsFound.filter((v: unknown) => typeof v === 'string') : [],
+      lokum: Array.isArray(x?.lokum) ? x.lokum.map((v: unknown) => Math.max(0, Math.min(2, Number(v) || 0))) : [],
     };
     const d = parsed.progress?.daily;
     const daily: DailyState =
@@ -266,6 +270,8 @@ interface AppContextValue {
   completeCesme: (level: number) => number;
   /** Saklambaç: seviye bitti (1–3 yıldız, bulunan tayfa); ilk bitiş +2 ⭐, ilk kez 3 yıldız +1 ⭐ */
   completeSaklambac: (level: number, stars: number, friends: string[]) => number;
+  /** Lokumcu Dükkânı: seviye bitti; ilk bitiş +2 ⭐, ilk kez ipucusuz bitiş +1 ⭐ */
+  completeLokum: (level: number, clean: boolean) => number;
   updateSettings: (patch: Partial<Settings>) => void;
   /** Etkinlik tamamlandı: yıldız ekler, sayaç artırır, seriyi ve rozetleri günceller */
   award: (stars: number, counter?: keyof ProgressCounters) => void;
@@ -304,10 +310,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [state]);
 
-  const { speechRate, voiceName, repeatSyllables, voiceGender } = state.settings;
+  const { speechRate, voiceName, repeatSyllables, voiceGender, voicePitch } = state.settings;
   useEffect(
-    () => setSpeechPrefs({ rate: speechRate, voiceName, repeatSyllables, gender: voiceGender }),
-    [speechRate, voiceName, repeatSyllables, voiceGender],
+    () => setSpeechPrefs({ rate: speechRate, voiceName, repeatSyllables, gender: voiceGender, pitch: voicePitch }),
+    [speechRate, voiceName, repeatSyllables, voiceGender, voicePitch],
   );
   const { cloudVoice, cloudVoiceName, ttsModel } = state.settings;
   const apiKey = state.settings.analyzer.apiKey;
@@ -511,6 +517,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return gain;
   }, []);
 
+  const completeLokum = useCallback((level: number, clean: boolean) => {
+    const prev = stateRef.current.progress.extra.lokum[level - 1] ?? 0;
+    const result = clean ? 2 : 1;
+    const gain = (prev === 0 ? 2 : 0) + (clean && prev < 2 ? 1 : 0);
+    setState((s) => {
+      const x = s.progress.extra;
+      const arr = [...x.lokum];
+      while (arr.length < level) arr.push(0);
+      arr[level - 1] = Math.max(arr[level - 1], result);
+      const p = touchStreak(s.progress);
+      return { ...s, progress: withBadges({ ...p, stars: p.stars + gain, extra: { ...p.extra, lokum: arr } }, s.settings) };
+    });
+    return gain;
+  }, []);
+
   const openDailyChest = useCallback(() => {
     const d = ensureDaily(stateRef.current.progress).daily;
     if (d.chestOpened || !dailyDone(d)) return false;
@@ -551,6 +572,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       openDailyChest,
       completeCesme,
       completeSaklambac,
+      completeLokum,
       updateSettings,
       award,
       recordPractice,
@@ -566,7 +588,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rankUp,
       dismissRankUp: () => setRankUp(null),
     }),
-    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, completeCesme, completeSaklambac, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, rankUp],
+    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, completeCesme, completeSaklambac, completeLokum, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, rankUp],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
