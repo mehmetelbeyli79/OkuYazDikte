@@ -21,11 +21,12 @@ import { SifreSandik } from './games/SifreSandik';
 import { KelimeAvi } from './games/KelimeAvi';
 import { IkizKelime } from './games/IkizKelime';
 import { CesmeYolu } from './games/CesmeYolu';
+import { Saklambac } from './games/Saklambac';
 import { pick, shuffle, syllabify, trLower } from '../lib/turkish';
 import { availableWords } from '../lib/wordEngine';
 import type { WordItem } from '../data/mebCurriculum';
 
-type Game = GameId | 'bul' | 'hece' | 'cesme';
+type Game = GameId | 'bul' | 'hece' | 'cesme' | 'saklambac';
 const INSTRUCTION = 'Oyun Merkezine hoş geldin! Kahramanını seç, sonra bir oyun seç. Her oyunda on bölümlük bir macera haritası var. Bölümleri geçtikçe yıldız kazanırsın.';
 
 interface GameCard {
@@ -54,6 +55,7 @@ const GAMES: GameCard[] = [
   { id: 'av', mapBg: 'from-lime-200 via-emerald-100 to-teal-300', color: '#c2410c', Comp: KelimeAvi, title: 'Kelime Avı', emoji: '🎯', desc: 'Hedef kelimeyi süre dolmadan bul!', bg: 'from-orange-400 to-rose-500', minSyl: 1, speech: 'Kelime Avı. Üstteki hedef kelimeyi dinle ve oku. Süre dolmadan aynı kelimeye dokun.' },
   { id: 'ikiz', mapBg: 'from-violet-300 via-indigo-200 to-fuchsia-200', color: '#7c3aed', Comp: IkizKelime, title: 'İkiz Kelime', emoji: '🔗', desc: 'Heceli kelimeyi ikiziyle eşleştir!', bg: 'from-violet-500 to-indigo-600', minSyl: 2, speech: 'İkiz Kelime. Soldaki heceli kelimeye dokun, sonra sağdaki bitişik ikizine dokun. Enerji bağıyla birleştir.' },
   { id: 'cesme', title: 'Çeşme Yolu', emoji: '⛲', desc: 'Rahatla! Kanalları çevir, bahçeyi sula.', bg: 'from-emerald-400 to-sky-500', minSyl: 0, speech: 'Çeşme Yolu. Kelime yok, süre yok. Taş kanalları döndür, çeşmenin suyunu bahçeye ulaştır.' },
+  { id: 'saklambac', title: 'Çınar Sokağı Saklambaç', emoji: '🙈', desc: 'Kapıların ardındaki tayfayı bul!', bg: 'from-orange-400 to-amber-500', minSyl: 0, speech: 'Çınar Sokağı Saklambaç. Tayfa kapıların arkasına saklandı. İki kapı aç, aynı arkadaşları bul.' },
   { id: 'bul', title: 'Dinle ve Bul', emoji: '👂', desc: 'Duyduğun kelimeye dokun.', bg: 'from-teal-400 to-emerald-500', minSyl: 1, speech: 'Dinle ve Bul. Duyduğun kelimeye dokun.' },
   { id: 'hece', title: 'Heceleri Birleştir', emoji: '🧱', desc: 'Heceleri dizip kelimeyi kur.', bg: 'from-amber-400 to-yellow-500', minSyl: 2, speech: 'Heceleri Birleştir. Heceleri sırayla dizerek kelimeyi kur.' },
 ];
@@ -100,6 +102,8 @@ export function Games() {
           />
         ) : game === 'cesme' ? (
           <CesmeYolu onExit={exit} />
+        ) : game === 'saklambac' ? (
+          <Saklambac onExit={exit} />
         ) : game === 'bul' || game === 'hece' ? (
           <>
             <button onClick={exit} className="btn-secondary !px-3 !py-2 !text-base">
@@ -131,6 +135,12 @@ export function Games() {
                     className={`relative flex min-h-40 flex-col items-center justify-center gap-1 overflow-hidden rounded-3xl bg-gradient-to-br p-4 text-center text-white shadow-[0_6px_0_rgb(0_0_0/0.18)] transition active:translate-y-1 active:shadow-none ${g.bg} ${locked ? 'opacity-50 grayscale' : ''}`}
                   >
                     {STAGE_GAMES.includes(g.id) && <MapBadge game={g.id as GameId} />}
+                    {g.id === 'saklambac' && (
+                      <span className="absolute inset-x-2 top-2 flex justify-between text-xs font-bold">
+                        <span className="rounded-full bg-white/90 px-2 py-0.5 text-orange-700">🏠 {progress.extra.saklambac.filter((v) => v > 0).length}/20</span>
+                        <span className="rounded-full bg-white/90 px-2 py-0.5 text-sky-700">😌 Rahatla</span>
+                      </span>
+                    )}
                     {g.id === 'cesme' && (
                       <span className="absolute inset-x-2 top-2 flex justify-between text-xs font-bold">
                         <span className="rounded-full bg-white/90 px-2 py-0.5 text-emerald-700">🌷 {progress.extra.cesmeLevel}/30</span>

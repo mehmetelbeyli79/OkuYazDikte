@@ -1,5 +1,6 @@
 import { LETTER_GROUPS, LETTER_ORDER } from './mebCurriculum';
 import { STORIES } from './storiesAndListening';
+import { HEROES, isHeroUnlocked } from './heroes';
 
 export interface ProgressCounters {
   tracing: number;
@@ -32,6 +33,10 @@ export interface ExtraProgress {
   kumbara: Record<string, number>;
   /** Çeşme Yolu (rahatlatıcı bulmaca): tamamlanan en yüksek seviye */
   cesmeLevel: number;
+  /** Çınar Sokağı Saklambaç: seviye başına en iyi yıldız (0 = oynanmadı) */
+  saklambac: number[];
+  /** Saklambaç'ta en az bir kez bulunan tayfa üyeleri (kahraman kimlikleri) */
+  friendsFound: string[];
 }
 
 export const DEFAULT_EXTRA: ExtraProgress = {
@@ -46,6 +51,8 @@ export const DEFAULT_EXTRA: ExtraProgress = {
   gamesPlayed: [],
   kumbara: {},
   cesmeLevel: 0,
+  saklambac: [],
+  friendsFound: [],
 };
 
 export interface BadgeCtx {
@@ -82,6 +89,11 @@ const stageDone = (c: BadgeCtx, game: string, n: number) => (c.stages[game]?.[n 
 /** Kahramanların hepsi (rozet: Kahraman Takımı) */
 export const ALL_HERO_IDS = ['iskender', 'yigit', 'mavi-ay', 'icat', 'tikir', 'defne', 'deniz', 'bilge'];
 const powers = (c: BadgeCtx, id: string) => c.extra.powerUses[id] ?? 0;
+const totalPowers = (c: BadgeCtx) => Object.values(c.extra.powerUses).reduce((a, b) => a + b, 0);
+const saklambacDone = (c: BadgeCtx) => c.extra.saklambac.filter((v) => v > 0).length;
+const saklambacPerfect = (c: BadgeCtx) => c.extra.saklambac.filter((v) => v >= 3).length;
+const maxStage = (c: BadgeCtx) =>
+  Math.max(0, ...Object.values(c.stages).map((a) => (a ? a.reduce((m, v, i) => (v > 0 ? i + 1 : m), 0) : 0)));
 const stage10Count = (c: BadgeCtx) => ALL_STAGE_GAMES.filter((g) => stageDone(c, g, 10)).length;
 
 /** 8 oyun: macera haritalı oyunların kimlikleri (rozet koşulları için) */
@@ -147,5 +159,22 @@ export const BADGES: BadgeDef[] = [
   { id: 'baykus-ogrencisi', category: 'kahraman', emoji: '🦉', title: 'Baykuşun Öğrencisi', description: 'Bilge Baykuş’un fısıltısını 10 kez dinledin.', earned: (c) => powers(c, 'bilge') >= 10 },
   { id: 'mavi-ay-bekcisi', category: 'kahraman', emoji: '🌕', title: 'Mavi Ay Bekçisi', description: 'Mavi Ay Ekibi’nin Zaman Bükümü’nü 10 kez kullandın.', earned: (c) => powers(c, 'mavi-ay') >= 10 },
   { id: 'mucit-cirak', category: 'kahraman', emoji: '🛠️', title: 'Mucit Çırağı', description: 'İcat Ekibi’nin kalkanını 10 kez açtın.', earned: (c) => powers(c, 'icat') >= 10 },
+  // ---- Çınar Sokağı Tayfası rozetleri (16)
+  { id: 'saklambac-1', category: 'oyun', emoji: '🙈', title: 'İlk Ebe', description: 'Çınar Sokağı Saklambaç’ın ilk bölümünü bitirdin.', earned: (c) => saklambacDone(c) >= 1 },
+  { id: 'saklambac-10', category: 'oyun', emoji: '🏘️', title: 'Saklambaç Ustası', description: 'Saklambaç’ta 10 bölüm bitirdin.', earned: (c) => saklambacDone(c) >= 10 },
+  { id: 'saklambac-20', category: 'oyun', emoji: '🗝️', title: 'Mahallenin Hafızası', description: 'Saklambaç’ın 20 bölümünün hepsini bitirdin.', earned: (c) => saklambacDone(c) >= 20 },
+  { id: 'fil-hafizasi', category: 'oyun', emoji: '🐘', title: 'Fil Hafızası', description: 'Saklambaç’ta 5 bölümü 3 yıldızla bitirdin.', earned: (c) => saklambacPerfect(c) >= 5 },
+  { id: 'tayfa-bulundu', category: 'oyun', emoji: '🔎', title: 'Bütün Tayfayı Buldum', description: 'Saklambaç’ta 8 kahramanın hepsini buldun.', earned: (c) => ALL_HERO_IDS.every((h) => c.extra.friendsFound.includes(h)) },
+  { id: 'cesme-20', category: 'oyun', emoji: '💧', title: 'Su Mühendisi', description: 'Çeşme Yolu’nda 20 bahçeyi suladın.', earned: (c) => c.extra.cesmeLevel >= 20 },
+  { id: 'oyun-50', category: 'oyun', emoji: '🥇', title: 'Oyun Şampiyonu', description: '50 oyun turu tamamladın.', earned: (c) => c.counters.games >= 50 },
+  { id: 'combo-20', category: 'oyun', emoji: '☄️', title: 'Ateş Topu', description: 'Oyunlarda üst üste 20 doğru cevap verdin.', earned: (c) => c.extra.bestStreak >= 20 },
+  { id: 'guc-50', category: 'kahraman', emoji: '💪', title: 'Süper Güç Ustası', description: 'Kahraman güçlerini toplam 50 kez kullandın.', earned: (c) => totalPowers(c) >= 50 },
+  { id: 'altin-ok', category: 'kahraman', emoji: '🎯', title: 'Altın Ok', description: 'İskender’in okunu 30 kez attın.', earned: (c) => powers(c, 'iskender') >= 30 },
+  { id: 'drone-pilotu', category: 'kahraman', emoji: '🛰️', title: 'Drone Pilotu', description: 'Yiğit’in dronunu 30 kez uçurdun.', earned: (c) => powers(c, 'yigit') >= 30 },
+  { id: 'tikir-muhendisi', category: 'kahraman', emoji: '🔧', title: 'Tıkır’ın Mühendisi', description: 'Tıkır’ın Tamir Modu’nu 30 kez kullandın.', earned: (c) => powers(c, 'tikir') >= 30 },
+  { id: 'pamuk-dostu', category: 'kahraman', emoji: '🐈', title: 'Pamuk’un En İyi Dostu', description: 'Pamuk’un patisini 30 kez kullandın.', earned: (c) => powers(c, 'defne') >= 30 },
+  { id: 'bogaz-kaptani', category: 'kahraman', emoji: '⚓', title: 'Boğaz Kaptanı', description: 'Kaptan Deniz ile 30 kez yelken açtın.', earned: (c) => powers(c, 'deniz') >= 30 },
+  { id: 'baykus-bilgesi', category: 'kahraman', emoji: '📚', title: 'Baykuş Bilgesi', description: 'Bilge Baykuş’un fısıltısını 30 kez dinledin.', earned: (c) => powers(c, 'bilge') >= 30 },
+  { id: 'tayfa-toplandi', category: 'kahraman', emoji: '🎉', title: 'Tayfa Toplandı', description: '8 kahramanın hepsinin kilidini açtın.', earned: (c) => HEROES.every((h) => isHeroUnlocked(h, c.stars, maxStage(c))) },
   { id: 'kahraman-takimi', category: 'kahraman', emoji: '🤝', title: 'Kahraman Takımı', description: '8 kahramanın gücünü en az bir kez kullandın.', earned: (c) => ALL_HERO_IDS.every((h) => powers(c, h) >= 1) },
 ];

@@ -27,6 +27,7 @@ export function Badges() {
     { label: 'En uzun seri', value: progress.extra.bestStreak, emoji: '⚡' },
     { label: 'Kumbaradan', value: progress.extra.weakCleared, emoji: '🏺' },
     { label: 'Sulanan bahçe', value: progress.extra.cesmeLevel, emoji: '⛲' },
+    { label: 'Saklambaç sokağı', value: progress.extra.saklambac.filter((v) => v > 0).length, emoji: '🙈' },
     { label: 'Rozet', value: progress.badges.length, emoji: '🏅' },
   ];
 

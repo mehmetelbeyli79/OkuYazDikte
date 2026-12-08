@@ -19,6 +19,9 @@ export const CLOUD_VOICES: { id: string; label: string }[] = [
   { id: 'Puck', label: 'Puck — enerjik, neşeli (erkek)' },
 ];
 
+/** Ses tipine göre varsayılan bulut sesi */
+export const defaultCloudVoice = (gender: 'erkek' | 'kadin' | 'farketmez') => (gender === 'kadin' ? 'Sulafat' : 'Achird');
+
 export const CLOUD_TIMEOUT_MS = 7000;
 
 export interface CloudConfig {

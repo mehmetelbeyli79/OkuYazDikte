@@ -4,10 +4,28 @@ import { useApp } from '../context/AppContext';
 import { TopBar } from '../components/TopBar';
 import { navigate } from '../hooks/useHashRoute';
 import { DEFAULT_GEMINI_MODEL, type AnalyzerProvider } from '../lib/handwriting';
-import { hasTurkishVoice, listTurkishVoices, onVoicesChanged, recognitionSupported, speak, speakSyllable, turkishVoiceName, voiceQualityLabel } from '../lib/speech';
+import {
+  devicePlatform,
+  hasTurkishVoice,
+  listenOnce,
+  listTurkishVoices,
+  micPermissionState,
+  micPermissionSteps,
+  onVoicesChanged,
+  recognitionErrorMessage,
+  RecognitionError,
+  recognitionSupported,
+  requestMicPermission,
+  speak,
+  speakSyllable,
+  turkishVoiceName,
+  voiceGender,
+  voiceQualityLabel,
+  type VoiceGender,
+} from '../lib/speech';
 import { clipCount } from '../lib/audioStore';
 import { DEFAULT_TTS_MODEL } from '../lib/geminiTts';
-import { CLOUD_VOICES, clearCloudCache, cloudCacheCount } from '../lib/cloudVoice';
+import { CLOUD_VOICES, clearCloudCache, cloudCacheCount, defaultCloudVoice } from '../lib/cloudVoice';
 import { useClipsVersion } from '../hooks/useClips';
 import { trUpper } from '../lib/turkish';
 import { SOUND_CREDITS } from '../data/bundledSounds';
@@ -84,7 +102,9 @@ export function Settings() {
               className="w-full accent-violet-600"
             />
           </label>
+          <GenderPicker />
           <VoicePicker />
+          <MaleVoiceHelp />
           <CloudVoicePanel />
           <label className="flex items-center gap-3">
             <input type="checkbox" className="h-6 w-6 accent-violet-600" checked={settings.repeatSyllables} onChange={(e) => updateSettings({ repeatSyllables: e.target.checked })} />
@@ -120,6 +140,8 @@ export function Settings() {
             </Status>
           </ul>
         </section>
+
+        <MicSection />
 
         <section className="card space-y-3">
           <h2 className="flex items-center gap-2 text-xl font-bold">
@@ -332,7 +354,7 @@ function VoicePicker() {
           <Volume2 className="shrink-0 text-teal-600" />
           <span>
             <b className="block">Otomatik</b>
-            <span className="text-sm text-slate-500">En doğal ses seçilir{active ? `: ${active}` : ''}</span>
+            <span className="text-sm text-slate-500">Seçtiğin ses tipine en uygun ses{active ? `: ${active}` : ''}</span>
           </span>
         </button>
         {voices.map((v) => (
@@ -345,16 +367,14 @@ function VoicePicker() {
             <Volume2 className="shrink-0 text-teal-600" />
             <span className="min-w-0">
               <b className="block truncate">{v.name.replace(/^Microsoft |^Google /, '').replace(/ - Turkish.*| \(Turkey\)/i, '')}</b>
-              <span className="text-sm text-slate-500">{voiceQualityLabel(v)}</span>
+              <span className="text-sm text-slate-500">
+                {voiceGender(v) === 'erkek' ? '👨 Erkek · ' : voiceGender(v) === 'kadin' ? '👩 Kadın · ' : ''}
+                {voiceQualityLabel(v)}
+              </span>
             </span>
           </button>
         ))}
       </div>
-      <p className="rounded-2xl bg-sky-50 p-3 text-sm text-slate-700">
-        💡 <b>En güzel cihaz sesi için:</b> bilgisayarda <b>Microsoft Edge</b> ile açın ve “Emel (Doğal)” sesini seçin. iPhone/iPad’de
-        Ayarlar › Erişilebilirlik › Seslendirilen İçerik › Sesler › Türkçe bölümünden “Yelda (Gelişmiş)” sesini indirin. Android’de
-        Google Konuşma Hizmetleri’nden yüksek kaliteli Türkçe ses paketini indirin.
-      </p>
     </div>
   );
 }
@@ -398,6 +418,7 @@ function CloudVoicePanel() {
               className="min-w-0 flex-1 rounded-xl border-2 border-violet-200 px-3 py-2 text-base"
               aria-label="Bulut sesi seçimi"
             >
+              <option value="">Otomatik — ses tipine göre ({defaultCloudVoice(settings.voiceGender)})</option>
               {CLOUD_VOICES.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.label}
@@ -425,5 +446,153 @@ function CloudVoicePanel() {
         </>
       )}
     </div>
+  );
+}
+
+const GENDERS: { id: VoiceGender; label: string }[] = [
+  { id: 'erkek', label: '👨 Erkek sesi' },
+  { id: 'kadin', label: '👩 Kadın sesi' },
+  { id: 'farketmez', label: 'Fark etmez' },
+];
+
+/** Ses tipi: cihazda o tipte Türkçe ses varsa otomatik olarak o seçilir */
+function GenderPicker() {
+  const { settings, updateSettings } = useApp();
+  return (
+    <div>
+      <p className="mb-1 text-slate-600">Ses tipi</p>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Ses tipi">
+        {GENDERS.map((g) => (
+          <button
+            key={g.id}
+            role="radio"
+            aria-checked={settings.voiceGender === g.id}
+            data-gender={g.id}
+            onClick={() => {
+              updateSettings({ voiceGender: g.id, voiceName: '' });
+              setTimeout(() => void speak(SAMPLE, { ttsOnly: true }), 80);
+            }}
+            className={`rounded-full px-4 py-2 font-bold ring-2 ${settings.voiceGender === g.id ? 'bg-teal-600 text-white ring-teal-600' : 'bg-white text-slate-700 ring-slate-200'}`}
+          >
+            {g.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Cihazda istenen tipte ses yoksa: telefona/tablete göre nasıl ekleneceği */
+function MaleVoiceHelp() {
+  const { settings } = useApp();
+  const want = settings.voiceGender;
+  const voices = listTurkishVoices();
+  const platform = devicePlatform();
+  const has = voices.some((v) => voiceGender(v) === want);
+  if (want === 'farketmez' || has) return null;
+  const isMale = want === 'erkek';
+  return (
+    <div className="rounded-2xl bg-amber-50 p-3 text-sm text-slate-700 ring-2 ring-amber-200" data-voice-help>
+      <p className="mb-1 font-bold text-amber-900">
+        Bu cihazda adından {isMale ? 'erkek' : 'kadın'} olduğu anlaşılan Türkçe ses bulunamadı. Şunları deneyebilirsiniz:
+      </p>
+      {platform === 'android' ? (
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>
+            Telefon <b>Ayarlar › Sistem (Samsung: Genel yönetim) › Dil ve giriş › Metin okuma çıkışı</b> bölümünü açın.
+          </li>
+          <li>
+            Tercih edilen motor <b>Google Konuşma Hizmetleri</b> olsun; yanındaki ⚙ simgesine dokunun ve <b>Ses verilerini yükle › Türkçe</b> seçin.
+          </li>
+          <li>Açılan seslerden {isMale ? 'erkek' : 'kadın'} olanı dinleyip seçin (gerekirse indirin).</li>
+          <li>Chrome’u tamamen kapatıp OkuYaz’ı yeniden açın. Uygulama bu sesi kullanır.</li>
+        </ol>
+      ) : platform === 'ios' ? (
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>
+            <b>Ayarlar › Erişilebilirlik › Seslendirilen İçerik › Sesler › Türkçe</b> bölümüne bakın; {isMale ? 'erkek' : 'kadın'} bir ses varsa
+            indirip seçin.
+          </li>
+          <li>
+            iPhone/iPad’de çoğu zaman yalnızca <b>Yelda</b> (kadın) sesi bulunur. Bu durumda aşağıdaki <b>Bulut sesi</b>ni açın: “Achird”
+            ya da “Puck” erkek sesleri her cihazda aynı çalar.
+          </li>
+          <li>Ya da Ses Stüdyosu’nda kendi sesinizle kayıt yapın; kayıtlar her zaman önce çalınır.</li>
+        </ol>
+      ) : (
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>
+            Microsoft Edge ile açın: <b>{isMale ? 'Ahmet' : 'Emel'} (Doğal)</b> sesi listede görünür.
+          </li>
+          <li>Ya da Windows Ayarlar › Zaman ve dil › Konuşma bölümünden Türkçe ses paketi ekleyin.</li>
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/** Mikrofon izni: durum, izin isteme, deneme ve cihaza göre adımlar */
+function MicSection() {
+  const [state, setState] = useState<string>('…');
+  const [test, setTest] = useState<string>('');
+  const [busy, setBusy] = useState(false);
+  const platform = devicePlatform();
+  const refresh = () => void micPermissionState().then(setState);
+  useEffect(refresh, []);
+  const label =
+    state === 'granted' ? '✅ İzin verildi' : state === 'denied' ? '⛔ İzin verilmedi (aşağıdaki adımlarla açın)' : state === 'prompt' ? '❔ Henüz sorulmadı' : '❔ Bilinmiyor';
+
+  const ask = async () => {
+    const ok = await requestMicPermission();
+    setTest(ok ? 'Mikrofon izni var. Şimdi “Mikrofonu dene” ile sesinizi deneyin.' : 'İzin alınamadı. Aşağıdaki adımları izleyin.');
+    refresh();
+  };
+  const tryIt = async () => {
+    setBusy(true);
+    setTest('🎤 Dinliyorum… “Ali at al” deyin.');
+    try {
+      const alts = await listenOnce(6000).result;
+      setTest(`✅ Duyduğum: “${alts[0] ?? ''}”. Mikrofon çalışıyor!`);
+    } catch (err) {
+      setTest('⚠️ ' + recognitionErrorMessage(err instanceof RecognitionError ? err.kind : 'other'));
+    } finally {
+      setBusy(false);
+      refresh();
+    }
+  };
+
+  return (
+    <section className="card space-y-3" data-mic-section>
+      <h2 className="flex items-center gap-2 text-xl font-bold">
+        <Mic /> Mikrofon (Sesli Oku için)
+      </h2>
+      <p className="text-slate-700">
+        Durum: <b data-mic-state={state}>{label}</b>
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => void ask()} className="btn-secondary !py-2 !text-base">
+          <Mic /> Mikrofon iznini iste
+        </button>
+        <button onClick={() => void tryIt()} disabled={busy || !recognitionSupported()} className="btn-secondary !py-2 !text-base">
+          <Volume2 /> Mikrofonu dene
+        </button>
+      </div>
+      {test && <p className="rounded-xl bg-slate-100 p-2 text-slate-700">{test}</p>}
+      <div className="rounded-2xl bg-sky-50 p-3 text-sm text-slate-700">
+        <p className="mb-1 font-bold">
+          {platform === 'ios' ? 'iPad / iPhone' : platform === 'android' ? 'Android tablet / telefon' : 'Bilgisayar'} için mikrofon izni:
+        </p>
+        <ul className="space-y-1">
+          {micPermissionSteps(platform).map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+        {platform === 'ios' && (
+          <p className="mt-1">
+            Ana ekrana eklenmiş uygulamada sorun olursa OkuYaz’ı Safari’de açıp deneyin.
+          </p>
+        )}
+      </div>
+    </section>
   );
 }

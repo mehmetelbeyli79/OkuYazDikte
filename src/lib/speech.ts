@@ -26,6 +26,8 @@ const nativeTtsAvailable = () => Capacitor.isNativePlatform() && Capacitor.isPlu
 let baseRate = 0.75;
 let repeatSyllables = true;
 let preferredVoice = '';
+export type VoiceGender = 'erkek' | 'kadin' | 'farketmez';
+let preferredGender: VoiceGender = 'erkek';
 let trVoice: SpeechSynthesisVoice | null = null;
 const voiceListeners = new Set<() => void>();
 
@@ -46,9 +48,25 @@ export function voiceScore(v: SpeechSynthesisVoice): number {
   else if (n.includes('enhanced') || n.includes('geliştirilmiş')) score = 5;
   else if (n.includes('google')) score = 4;
   else if (!v.localService || n.includes('online')) score = 3;
-  // sıcak kadın öğretmen sesleri (Emel, Yelda, Seda, Filiz) hafif öne
-  if (/emel|yelda|seda|filiz|zeynep/.test(n)) score += 0.5;
   return score;
+}
+
+/**
+ * Sesin cinsiyeti (adından). Bilinmiyorsa null: Android Chrome tek bir "Türkçe" ses verir; onun
+ * kadın mı erkek mi olacağı telefonun Metin Okuma ayarındaki seçili sese bağlıdır.
+ */
+export function voiceGender(v: SpeechSynthesisVoice): 'erkek' | 'kadin' | null {
+  const n = v.name.toLowerCase();
+  if (/female|kadın|kadin|emel|yelda|seda|filiz|zeynep|google türkçe|google turkish/.test(n)) return 'kadin';
+  if (/\bmale\b|erkek|tolga|ahmet|\bcem\b|emre|kerem|murat/.test(n)) return 'erkek';
+  return null;
+}
+
+/** Sıralama puanı: önce istenen ses tipi (erkek/kadın), sonra kalite */
+function rankScore(v: SpeechSynthesisVoice): number {
+  const g = voiceGender(v);
+  const genderBonus = preferredGender === 'farketmez' || !g ? 0 : g === preferredGender ? 10 : -10;
+  return genderBonus + voiceScore(v);
 }
 
 /** Ayarlar'da gösterilen kalite etiketi */
@@ -64,7 +82,7 @@ export function listTurkishVoices(): SpeechSynthesisVoice[] {
   return speechSynthesis
     .getVoices()
     .filter(isTurkish)
-    .sort((a, b) => voiceScore(b) - voiceScore(a));
+    .sort((a, b) => rankScore(b) - rankScore(a));
 }
 
 function pickVoice() {
@@ -86,7 +104,11 @@ export const ttsSupported = () => nativeTtsAvailable() || typeof speechSynthesis
 export const hasTurkishVoice = () => nativeTtsAvailable() || trVoice !== null;
 export const turkishVoiceName = () => (nativeTtsAvailable() ? 'Android yerel ses' : trVoice?.name ?? null);
 
-export function setSpeechPrefs(p: { rate?: number; voiceName?: string; repeatSyllables?: boolean }) {
+export function setSpeechPrefs(p: { rate?: number; voiceName?: string; repeatSyllables?: boolean; gender?: VoiceGender }) {
+  if (p.gender !== undefined && p.gender !== preferredGender) {
+    preferredGender = p.gender;
+    pickVoice();
+  }
   if (p.rate !== undefined) baseRate = Math.min(1.2, Math.max(0.4, p.rate));
   if (p.repeatSyllables !== undefined) repeatSyllables = p.repeatSyllables;
   if (p.voiceName !== undefined && p.voiceName !== preferredVoice) {
@@ -408,7 +430,7 @@ export function recognitionErrorMessage(kind: RecognitionErrorKind): string {
     case 'unsupported':
       return 'Bu tarayıcı konuşma tanımayı desteklemiyor (ör. Firefox). Chrome veya Edge kullanabilir ya da büyüğünle birlikte "Okudum" düğmesiyle devam edebilirsin.';
     case 'not-allowed':
-      return 'Mikrofon izni verilmedi ya da mikrofon bulunamadı. Adres çubuğundaki kilit simgesinden mikrofon iznini açabilirsin.';
+      return `Mikrofon izni verilmedi. Büyüğün izni açabilir: ${micPermissionSteps().join(' ')}`;
     case 'no-speech':
       return 'Sesini duyamadım. Mikrofona biraz daha yakın ve yüksek sesle okur musun?';
     case 'network':
@@ -417,5 +439,58 @@ export function recognitionErrorMessage(kind: RecognitionErrorKind): string {
       return 'Dinleme durduruldu.';
     default:
       return 'Bir şeyler ters gitti. Bir daha deneyelim mi?';
+  }
+}
+
+// ---------------------------------------------------------------- Mikrofon izni yardımı
+export type DevicePlatform = 'ios' | 'android' | 'masaustu';
+
+export function devicePlatform(): DevicePlatform {
+  const ua = navigator.userAgent;
+  // iPadOS 13+ kendini Mac olarak tanıtır: dokunmatik Mac = iPad
+  if (/iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  return 'masaustu';
+}
+
+/** Cihaza göre mikrofon iznini açma adımları (büyükler için, kısa cümleler) */
+export function micPermissionSteps(p: DevicePlatform = devicePlatform()): string[] {
+  if (p === 'ios')
+    return [
+      '1) Ayarlar uygulamasını aç, Safari’ye dokun, Mikrofon’u “İzin Ver” yap.',
+      '2) Ayarlar › Genel › Klavye bölümünde “Dikteyi Etkinleştir”i aç (konuşma tanıma bunu kullanır).',
+      '3) Sayfayı yenile; “Mikrofon kullanılsın mı?” sorusuna “İzin Ver” de.',
+    ];
+  if (p === 'android')
+    return [
+      '1) Chrome’da adres çubuğunun solundaki simgeye dokun, İzinler › Mikrofon’u aç.',
+      '2) Olmazsa telefon Ayarlar › Uygulamalar › Chrome › İzinler › Mikrofon › “Uygulama kullanılırken izin ver”.',
+      '3) Sayfayı yenile ve tekrar dene.',
+    ];
+  return [
+    '1) Adres çubuğundaki kilit/ayar simgesine tıkla, Mikrofon’u “İzin ver” yap.',
+    '2) Windows Ayarlar › Gizlilik ve güvenlik › Mikrofon bölümünde tarayıcının iznini aç.',
+    '3) Sayfayı yenile.',
+  ];
+}
+
+/** Mikrofon izin durumu (tarayıcı desteklemiyorsa 'bilinmiyor') */
+export async function micPermissionState(): Promise<'granted' | 'denied' | 'prompt' | 'bilinmiyor'> {
+  try {
+    const st = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+    return st.state;
+  } catch {
+    return 'bilinmiyor';
+  }
+}
+
+/** İzin penceresini açtırır (getUserMedia) ve hemen kapatır; true = izin var */
+export async function requestMicPermission(): Promise<boolean> {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((t) => t.stop());
+    return true;
+  } catch {
+    return false;
   }
 }

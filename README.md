@@ -39,7 +39,7 @@ OkuYaz/
    │  ├─ storiesAndListening.ts # Hikâyeler, dinleme metinleri, kelime merdivenleri (harf kilitli)
    │  ├─ dailyTasks.ts         # Günlük 3 görev havuzu ve tarih tohumlu seçim
    │  ├─ heroes.ts             # 8 kahraman ve güçleri
-   │  └─ badges.ts             # 52 rozet, 4 kategori
+   │  └─ badges.ts             # 68 rozet, 4 kategori
    ├─ lib/
    │  ├─ turkish.ts            # Heceleme, normalizasyon, Levenshtein, okuma değerlendirme
    │  ├─ speech.ts             # TTS + konuşma tanıma (Web Speech API / Capacitor yerel eklenti)
@@ -178,6 +178,7 @@ Ortak kurallar (`src/modules/games/shared.tsx`):
 | 🎯 **Kelime Avı** | 6 hedef arasından okunan kelime süre bitmeden vurulur. Süre biterse 1 kalp gider, hedefler karışır. |
 | 🔗 **İkiz Kelime** | Soldaki heceli kelime sağdaki bitişik ikizine bağlanır; doğru eşleşme parlayan enerji çizgisiyle birleşir. |
 | ⛲ **Çeşme Yolu** (rahatlatıcı) | Kelimesiz, süresiz, cansız bulmaca. Taş kanallar döndürülür; çeşmenin suyu bütün bahçeye ulaşınca laleler açar. 30 bahçe (3×3 → 7×7), bölüm başına 3 ipucu, isteğe bağlı sakin müzik, yeni bahçe başına +2 ⭐. Mantık: `src/lib/pipePuzzle.ts` (tohumlu, her seviye çözülebilir). |
+| 🙈 **Çınar Sokağı Saklambaç** (rahatlatıcı) | Kelimesiz hafıza oyunu. Tayfa (8 özgün kahraman) ve mahalle oyuncakları evlerin kapılarının ardına saklanır; iki kapı açılır, aynıları eşleşir. 20 sokak (3 → 12 çift); ilk 15 sokakta "ebe sayarken" kapılar kısa süre açık kalır. Hamle sayısına göre 1–3 yıldız; yeni sokak +2 ⭐, ilk 3 yıldız +1 ⭐. Mantık: `src/lib/memoryGame.ts`. |
 | 👂 Dinle ve Bul · 🧱 Heceleri Birleştir | Önceki oyunlar, değişmeden duruyor. |
 
 ### Macera haritası (`src/modules/games/GameStageWrapper.tsx`)
@@ -250,7 +251,7 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   "Yazdır / PDF" yalnızca kağıdı basar (`@media print`).
 - **Günlük 3 Görev (ana sayfa):** görevler her gün tarihe göre seçilir (`src/data/dailyTasks.ts`). Üçü bitince
   Günlük Sürpriz Sandık açılır (+50 ⭐).
-- **Rozetler:** 52 rozet, 4 kategori (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim) ve renkli SVG
+- **Rozetler:** 68 rozet, 4 kategori (Çınar Sokağı Tayfası'na özel 16 rozet dahil) (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim) ve renkli SVG
   madalyalar. Veri sürümü 5'tir; eski kayıtlar otomatik taşınır.
 
 ## Kahraman Yolculuğu (rütbeler)
@@ -261,7 +262,7 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   değiştirmek tüm kayıtlara anında uygulanır.
 - **Rozetler sayfası:** 5 istatistik kartı aynen durur. Altında rütbe kartı yer alır: SVG amblem ve sonraki rütbeye
   kalan yıldızı gösteren animasyonlu ilerleme çubuğu. Onun altında rütbe vitrini (kazanılanlar altın çerçeveli,
-  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 52 rozet bulunur. 10 rütbe vardır: son üçü Altın Kalem Ustası (1700), Lale Bahçesi Bilgesi (2300) ve
+  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 68 rozet bulunur. 10 rütbe vardır: son üçü Altın Kalem Ustası (1700), Lale Bahçesi Bilgesi (2300) ve
   Selçuklu Yıldızı (3000).
 - **Üst çubuk:** yıldız göstergesinin yanında rütbe etiketi görünür.
 - **Rütbe atlama:** konfeti, Web Audio fanfarı ve sesli "Tebrikler! Yeni Kahraman Rütbesi Kazandın!" penceresi açılır.
@@ -300,6 +301,12 @@ npx cap open android
   bir öğretmen sesiyle üretilir (Sulafat, Achernar, Leda, Aoede, Kore, Vindemiatrix, Achird, Puck) ve cihazda
   IndexedDB'de saklanır. Aynı metin sonra internetsiz çalar. İnternet yoksa, anahtar hatalıysa ya da yanıt 7 sn'yi
   geçerse cihaz sesine düşülür (`src/lib/cloudVoice.ts`). Okunan metinler Google'a gönderilir; veli bunu bilerek açmalıdır.
+- **Ses tipi (Erkek / Kadın / Fark etmez):** varsayılan erkek. Sesin cinsiyeti adından anlaşılır (Tolga, Ahmet → erkek;
+  Emel, Yelda, Google Türkçe → kadın). Android Chrome tek bir "Türkçe" ses verir; onun tipi telefonun Metin okuma
+  çıkışı ayarından seçilir. iPhone/iPad'de çoğu zaman yalnızca kadın sesi (Yelda) vardır; erkek ses için bulut sesi
+  (Achird/Puck) ya da Ses Stüdyosu kullanılır. Ayarlar bu adımları cihaza göre gösterir.
+- **Mikrofon:** Ayarlar › Mikrofon bölümünde izin durumu, "Mikrofon iznini iste" ve "Mikrofonu dene" düğmeleri ile
+  iPad/iPhone, Android ve bilgisayar için adım adım izin talimatı vardır.
 - Ses Stüdyosu kayıtları her zaman önceliklidir.
 
 ## Tarayıcı uyumluluğu ve yedek ekranlar

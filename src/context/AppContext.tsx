@@ -7,8 +7,8 @@ import { DEFAULT_HERO_ID } from '../data/heroes';
 import { FREE_ITEMS, itemById, type ShopSlot } from '../data/shopItems';
 import { GAME_IDS, STAGE_COUNT, type GameId } from '../data/stages';
 import type { AnalyzerConfig } from '../lib/handwriting';
-import { setSpeechPrefs } from '../lib/speech';
-import { setCloudConfig } from '../lib/cloudVoice';
+import { setSpeechPrefs, type VoiceGender } from '../lib/speech';
+import { defaultCloudVoice, setCloudConfig } from '../lib/cloudVoice';
 
 export interface Settings {
   childName: string;
@@ -25,8 +25,10 @@ export interface Settings {
   ttsModel: string;
   /** Bulut sesi (Gemini TTS): açıksa ve anahtar varsa tüm metinler bu sesle okunur, cihazda önbelleğe alınır */
   cloudVoice: boolean;
-  /** Gemini hazır ses adı (ör. Sulafat) */
+  /** Gemini hazır ses adı (ör. Achird); boşsa ses tipine göre otomatik */
   cloudVoiceName: string;
+  /** İstenen ses tipi: cihazda o tipte ses varsa önce o seçilir */
+  voiceGender: VoiceGender;
 }
 
 /** Kelime bazında başarı kaydı — zorlanılan kelimeler daha sık sorulur ve veli raporunda görünür */
@@ -75,7 +77,7 @@ const DEFAULT_GAME: GameProgress = {
 };
 
 interface PersistedState {
-  version: 5;
+  version: 6;
   settings: Settings;
   progress: Progress;
 }
@@ -83,7 +85,7 @@ interface PersistedState {
 const STORAGE_KEY = 'okuyaz:v1';
 
 const DEFAULT_STATE: PersistedState = {
-  version: 5,
+  version: 6,
   settings: {
     childName: '',
     currentLetter: 'l',
@@ -94,7 +96,8 @@ const DEFAULT_STATE: PersistedState = {
     analyzer: { provider: 'otomatik', model: '', apiKey: '', proxyUrl: '' },
     ttsModel: '',
     cloudVoice: false,
-    cloudVoiceName: 'Sulafat',
+    cloudVoiceName: '',
+    voiceGender: 'erkek',
   },
   progress: {
     stars: 0,
@@ -119,6 +122,8 @@ function load(): PersistedState {
       ...parsed.settings,
       analyzer: { ...DEFAULT_STATE.settings.analyzer, ...parsed.settings?.analyzer },
     };
+    // v5 → v6: ses tipi seçimi eklendi; bulut sesi artık ses tipine göre otomatik (eski varsayılan Sulafat'tı)
+    if ((parsed.version ?? 1) < 6 && settings.cloudVoiceName === 'Sulafat') settings.cloudVoiceName = '';
     // v1 → v2: eski varsayılan "demo" (fotoğrafı okumayan simülasyon) yerine "büyüğümle kontrol"
     if ((parsed.version ?? 1) < 2 && settings.analyzer.provider === 'mock') settings.analyzer.provider = 'manual';
     // v2 → v3: varsayılan artık "önce kendisi okusun" (otomatik); büyük yine düzeltebilir
@@ -144,6 +149,8 @@ function load(): PersistedState {
       powerUses: { ...x?.powerUses },
       kumbara: { ...x?.kumbara },
       cesmeLevel: Math.max(0, Math.floor(Number(x?.cesmeLevel) || 0)),
+      saklambac: Array.isArray(x?.saklambac) ? x.saklambac.map((v: unknown) => Math.max(0, Math.min(3, Number(v) || 0))) : [],
+      friendsFound: Array.isArray(x?.friendsFound) ? x.friendsFound.filter((v: unknown) => typeof v === 'string') : [],
     };
     const d = parsed.progress?.daily;
     const daily: DailyState =
@@ -151,7 +158,7 @@ function load(): PersistedState {
         ? { date: d.date, tasks: d.tasks, counts: { ...d.counts }, chestOpened: !!d.chestOpened }
         : DEFAULT_STATE.progress.daily;
     return {
-      version: 5,
+      version: 6,
       settings,
       progress: {
         ...DEFAULT_STATE.progress,
@@ -257,6 +264,8 @@ interface AppContextValue {
   openDailyChest: () => boolean;
   /** Çeşme Yolu: seviye bitti; ilk kez bitince +2 ⭐ (dönüş: kazanılan yıldız) */
   completeCesme: (level: number) => number;
+  /** Saklambaç: seviye bitti (1–3 yıldız, bulunan tayfa); ilk bitiş +2 ⭐, ilk kez 3 yıldız +1 ⭐ */
+  completeSaklambac: (level: number, stars: number, friends: string[]) => number;
   updateSettings: (patch: Partial<Settings>) => void;
   /** Etkinlik tamamlandı: yıldız ekler, sayaç artırır, seriyi ve rozetleri günceller */
   award: (stars: number, counter?: keyof ProgressCounters) => void;
@@ -295,13 +304,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [state]);
 
-  const { speechRate, voiceName, repeatSyllables } = state.settings;
-  useEffect(() => setSpeechPrefs({ rate: speechRate, voiceName, repeatSyllables }), [speechRate, voiceName, repeatSyllables]);
+  const { speechRate, voiceName, repeatSyllables, voiceGender } = state.settings;
+  useEffect(
+    () => setSpeechPrefs({ rate: speechRate, voiceName, repeatSyllables, gender: voiceGender }),
+    [speechRate, voiceName, repeatSyllables, voiceGender],
+  );
   const { cloudVoice, cloudVoiceName, ttsModel } = state.settings;
   const apiKey = state.settings.analyzer.apiKey;
   useEffect(
-    () => setCloudConfig({ enabled: cloudVoice, voice: cloudVoiceName || 'Sulafat', apiKey: (apiKey ?? '').trim(), model: ttsModel }),
-    [cloudVoice, cloudVoiceName, apiKey, ttsModel],
+    () => setCloudConfig({ enabled: cloudVoice, voice: cloudVoiceName || defaultCloudVoice(voiceGender), apiKey: (apiKey ?? '').trim(), model: ttsModel }),
+    [cloudVoice, cloudVoiceName, apiKey, ttsModel, voiceGender],
   );
 
   // Yeni kazanılan rozetleri bildirim için yakala (ilk yüklemedekiler hariç)
@@ -484,6 +496,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return 2;
   }, []);
 
+  const completeSaklambac = useCallback((level: number, stars: number, friends: string[]) => {
+    const prev = stateRef.current.progress.extra.saklambac[level - 1] ?? 0;
+    const gain = (prev === 0 ? 2 : 0) + (stars >= 3 && prev < 3 ? 1 : 0);
+    setState((s) => {
+      const x = s.progress.extra;
+      const arr = [...x.saklambac];
+      while (arr.length < level) arr.push(0);
+      arr[level - 1] = Math.max(arr[level - 1], stars);
+      const found = [...new Set([...x.friendsFound, ...friends])];
+      const p = touchStreak(s.progress);
+      return { ...s, progress: withBadges({ ...p, stars: p.stars + gain, extra: { ...p.extra, saklambac: arr, friendsFound: found } }, s.settings) };
+    });
+    return gain;
+  }, []);
+
   const openDailyChest = useCallback(() => {
     const d = ensureDaily(stateRef.current.progress).daily;
     if (d.chestOpened || !dailyDone(d)) return false;
@@ -523,6 +550,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       daily,
       openDailyChest,
       completeCesme,
+      completeSaklambac,
       updateSettings,
       award,
       recordPractice,
@@ -538,7 +566,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rankUp,
       dismissRankUp: () => setRankUp(null),
     }),
-    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, completeCesme, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, rankUp],
+    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, completeCesme, completeSaklambac, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, rankUp],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
