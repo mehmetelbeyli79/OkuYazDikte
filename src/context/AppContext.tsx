@@ -8,6 +8,7 @@ import { FREE_ITEMS, itemById, type ShopSlot } from '../data/shopItems';
 import { GAME_IDS, STAGE_COUNT, type GameId } from '../data/stages';
 import type { AnalyzerConfig } from '../lib/handwriting';
 import { setSpeechPrefs } from '../lib/speech';
+import { setCloudConfig } from '../lib/cloudVoice';
 
 export interface Settings {
   childName: string;
@@ -22,6 +23,10 @@ export interface Settings {
   analyzer: AnalyzerConfig;
   /** Ses Stüdyosu'nda Gemini TTS modeli */
   ttsModel: string;
+  /** Bulut sesi (Gemini TTS): açıksa ve anahtar varsa tüm metinler bu sesle okunur, cihazda önbelleğe alınır */
+  cloudVoice: boolean;
+  /** Gemini hazır ses adı (ör. Sulafat) */
+  cloudVoiceName: string;
 }
 
 /** Kelime bazında başarı kaydı — zorlanılan kelimeler daha sık sorulur ve veli raporunda görünür */
@@ -88,6 +93,8 @@ const DEFAULT_STATE: PersistedState = {
     repeatSyllables: true,
     analyzer: { provider: 'otomatik', model: '', apiKey: '', proxyUrl: '' },
     ttsModel: '',
+    cloudVoice: false,
+    cloudVoiceName: 'Sulafat',
   },
   progress: {
     stars: 0,
@@ -136,6 +143,7 @@ function load(): PersistedState {
       gamesPlayed: Array.isArray(x?.gamesPlayed) ? x.gamesPlayed : [],
       powerUses: { ...x?.powerUses },
       kumbara: { ...x?.kumbara },
+      cesmeLevel: Math.max(0, Math.floor(Number(x?.cesmeLevel) || 0)),
     };
     const d = parsed.progress?.daily;
     const daily: DailyState =
@@ -247,6 +255,8 @@ interface AppContextValue {
   daily: DailyState;
   /** Günlük Sürpriz Sandık: 3 görev bittiyse +50 ⭐ */
   openDailyChest: () => boolean;
+  /** Çeşme Yolu: seviye bitti; ilk kez bitince +2 ⭐ (dönüş: kazanılan yıldız) */
+  completeCesme: (level: number) => number;
   updateSettings: (patch: Partial<Settings>) => void;
   /** Etkinlik tamamlandı: yıldız ekler, sayaç artırır, seriyi ve rozetleri günceller */
   award: (stars: number, counter?: keyof ProgressCounters) => void;
@@ -287,6 +297,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const { speechRate, voiceName, repeatSyllables } = state.settings;
   useEffect(() => setSpeechPrefs({ rate: speechRate, voiceName, repeatSyllables }), [speechRate, voiceName, repeatSyllables]);
+  const { cloudVoice, cloudVoiceName, ttsModel } = state.settings;
+  const apiKey = state.settings.analyzer.apiKey;
+  useEffect(
+    () => setCloudConfig({ enabled: cloudVoice, voice: cloudVoiceName || 'Sulafat', apiKey: (apiKey ?? '').trim(), model: ttsModel }),
+    [cloudVoice, cloudVoiceName, apiKey, ttsModel],
+  );
 
   // Yeni kazanılan rozetleri bildirim için yakala (ilk yüklemedekiler hariç)
   const knownBadges = useRef<string[]>(state.progress.badges);
@@ -457,6 +473,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return { streak: cleared ? 3 : streak, cleared };
   }, []);
 
+  const completeCesme = useCallback((level: number) => {
+    const first = level > stateRef.current.progress.extra.cesmeLevel;
+    if (!first) return 0;
+    setState((s) => {
+      if (level <= s.progress.extra.cesmeLevel) return s;
+      const p = touchStreak(s.progress);
+      return { ...s, progress: withBadges({ ...p, stars: p.stars + 2, extra: { ...p.extra, cesmeLevel: level } }, s.settings) };
+    });
+    return 2;
+  }, []);
+
   const openDailyChest = useCallback(() => {
     const d = ensureDaily(stateRef.current.progress).daily;
     if (d.chestOpened || !dailyDone(d)) return false;
@@ -495,6 +522,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       kumbaraAttempt,
       daily,
       openDailyChest,
+      completeCesme,
       updateSettings,
       award,
       recordPractice,
@@ -510,7 +538,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rankUp,
       dismissRankUp: () => setRankUp(null),
     }),
-    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, rankUp],
+    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, completeCesme, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, rankUp],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -122,6 +122,35 @@ function Symbol({ kind, ink, accent }: { kind: EmblemKind; ink: string; accent: 
           <circle cx="76" cy="38" r="3" fill={ink} />
         </g>
       );
+    case 'kalem':
+      return (
+        <g transform="rotate(-35 50 50)">
+          <rect x="44" y="22" width="12" height="40" rx="2" fill={accent} stroke={ink} strokeWidth="3" />
+          <rect x="44" y="22" width="12" height="7" fill={ink} />
+          <path d="M44 62 L50 76 L56 62 Z" fill="#fde68a" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
+          <path d="M48.5 71 L50 76 L51.5 71 Z" fill={ink} />
+          <path d="M50 30 V58" stroke="#fff" strokeWidth="2" opacity="0.6" />
+        </g>
+      );
+    case 'lale':
+      return (
+        <g>
+          <path d="M50 58 V78" stroke="#15803d" strokeWidth="4" strokeLinecap="round" />
+          <path d="M50 74 C40 72 34 66 33 58 C41 60 47 66 50 74 Z" fill="#16a34a" />
+          <path d="M50 70 C59 68 65 62 67 55 C59 57 53 62 50 70 Z" fill="#22c55e" />
+          <path d="M50 60 C38 58 34 46 37 30 C41 38 45 40 50 40 C55 40 59 38 63 30 C66 46 62 58 50 60 Z" fill={accent} stroke={ink} strokeWidth="2.5" />
+          <path d="M50 58 C45 50 45 36 50 22 C55 36 55 50 50 58 Z" fill="#fff" fillOpacity="0.55" stroke={ink} strokeWidth="2" />
+        </g>
+      );
+    case 'yildiz':
+      return (
+        <g>
+          <rect x="33" y="33" width="34" height="34" fill={accent} stroke={ink} strokeWidth="3" />
+          <rect x="33" y="33" width="34" height="34" fill={accent} stroke={ink} strokeWidth="3" transform="rotate(45 50 50)" />
+          <circle cx="50" cy="50" r="10" fill="#fff" stroke={ink} strokeWidth="2.5" />
+          <circle cx="50" cy="50" r="4" fill={ink} />
+        </g>
+      );
   }
 }
 
@@ -179,7 +208,7 @@ export function HeroEmblem({ rank, tier, size = 96, locked, animated, className 
       <g transform="translate(5 7) scale(0.9)">
         <Symbol kind={rank.emblem} ink={ink} accent={locked ? '#94a3b8' : main} />
       </g>
-      {/* taç: son iki rütbe */}
+      {/* taç: üst rütbeler */}
       {tier >= 5 && (
         <path d="M36 14 L41 22 L50 11 L59 22 L64 14 L62 26 H38 Z" fill={`url(#ring-${uid})`} stroke={locked ? '#94a3b8' : '#b45309'} strokeWidth="1.2" />
       )}

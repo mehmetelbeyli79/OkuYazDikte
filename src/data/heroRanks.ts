@@ -12,7 +12,7 @@
  *    bir amblemi seçebilirsiniz.
  */
 
-export type EmblemKind = 'pusula' | 'iz' | 'kirlangic' | 'okcu' | 'mavi-ay' | 'drone' | 'zaman';
+export type EmblemKind = 'pusula' | 'iz' | 'kirlangic' | 'okcu' | 'mavi-ay' | 'drone' | 'zaman' | 'kalem' | 'lale' | 'yildiz';
 
 export interface HeroRank {
   /** Kalıcı kimlik (değiştirmeyin; kutlama takibi için kullanılır) */
@@ -82,6 +82,30 @@ export const HERO_RANKS: HeroRank[] = [
     description: 'Okuma ve yazma dünyasının yenilmez şampiyonusun!',
     emblem: 'zaman',
     colors: ['#c026d3', '#fbcfe8'],
+  },
+  {
+    id: 'altin-kalem',
+    minStars: 1700,
+    title: 'Altın Kalem Ustası',
+    description: 'Kalemin altın gibi! Harflerin, kelimelerin ve cümlelerin pırıl pırıl.',
+    emblem: 'kalem',
+    colors: ['#ca8a04', '#fef08a'],
+  },
+  {
+    id: 'lale-bilgesi',
+    minStars: 2300,
+    title: 'Lale Bahçesi Bilgesi',
+    description: 'Okuduğun her kitap bahçende bir lale açtırdı. Artık bir bilgesin!',
+    emblem: 'lale',
+    colors: ['#e11d48', '#fecdd3'],
+  },
+  {
+    id: 'selcuklu-yildizi',
+    minStars: 3000,
+    title: 'Selçuklu Yıldızı',
+    description: 'Sekiz köşeli yıldız gibi her yönde parlıyorsun. OkuYaz’ın en büyük efsanesisin!',
+    emblem: 'yildiz',
+    colors: ['#0e7490', '#a5f3fc'],
   },
 ];
 

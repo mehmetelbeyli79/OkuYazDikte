@@ -11,6 +11,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { isVowel } from '../data/mebCurriculum';
 import { clipKey, getClip, hasClip } from './audioStore';
 import { bundledLetterUrl } from '../data/bundledSounds';
+import { cloudActive, getCloudClip } from './cloudVoice';
 
 const LANG = 'tr-TR';
 
@@ -30,14 +31,33 @@ const voiceListeners = new Set<() => void>();
 
 const isTurkish = (v: SpeechSynthesisVoice) => v.lang?.toLowerCase().replace('_', '-').startsWith('tr');
 
-/** Ses kalitesi sırası: doğal (Natural/neural) > Google > diğer çevrimiçi > yerel masaüstü sesleri */
-function voiceScore(v: SpeechSynthesisVoice): number {
+/**
+ * Ses kalitesi puanı: çocuk kulağına en doğal gelen sesler önce.
+ *  - Microsoft Edge doğal sesleri (Emel / Ahmet "Online (Natural)") en akıcı ve sıcak seslerdir; Emel önce.
+ *  - Apple "Premium / Enhanced" (Yelda, Cem) sesleri
+ *  - Google Türkçe (Chrome, Android)
+ *  - diğer çevrimiçi sesler, en son eski yerel masaüstü sesleri (Tolga vb.)
+ */
+export function voiceScore(v: SpeechSynthesisVoice): number {
   const n = v.name.toLowerCase();
-  if (n.includes('natural') || n.includes('neural')) return 4;
-  if (n.includes('google')) return 3;
-  if (!v.localService || n.includes('online')) return 2;
-  return 1;
+  let score = 1;
+  if (n.includes('natural') || n.includes('neural')) score = 6;
+  else if (n.includes('premium')) score = 5.5;
+  else if (n.includes('enhanced') || n.includes('geliştirilmiş')) score = 5;
+  else if (n.includes('google')) score = 4;
+  else if (!v.localService || n.includes('online')) score = 3;
+  // sıcak kadın öğretmen sesleri (Emel, Yelda, Seda, Filiz) hafif öne
+  if (/emel|yelda|seda|filiz|zeynep/.test(n)) score += 0.5;
+  return score;
 }
+
+/** Ayarlar'da gösterilen kalite etiketi */
+export function voiceQualityLabel(v: SpeechSynthesisVoice): string {
+  const sc = voiceScore(v);
+  return sc >= 6 ? '⭐ Doğal ses' : sc >= 5 ? '⭐ Gelişmiş ses' : sc >= 4 ? 'Google sesi' : sc >= 3 ? 'Çevrimiçi ses' : 'Standart ses';
+}
+
+const isNaturalVoice = (v: SpeechSynthesisVoice | null) => !!v && voiceScore(v) >= 5;
 
 export function listTurkishVoices(): SpeechSynthesisVoice[] {
   if (typeof speechSynthesis === 'undefined') return [];
@@ -78,16 +98,24 @@ export const getSpeechRate = () => baseRate;
 
 // ---- kayıtlı ses çalma
 let currentAudio: HTMLAudioElement | null = null;
-function playBlob(blob: Blob): Promise<void> {
+function playBlob(blob: Blob, rate = 1): Promise<boolean> {
   const url = URL.createObjectURL(blob);
-  return playUrl(url).then(() => URL.revokeObjectURL(url));
+  return playUrl(url, rate).then((ok) => {
+    URL.revokeObjectURL(url);
+    return ok;
+  });
 }
 
+/** Her konuşma isteği ve stopSpeaking bu sayacı artırır: gecikmeli (bulut) ses eski istekse çalınmaz */
+let speechGen = 0;
+
 /** Adresteki sesi çalar; true = ses gerçekten çalmaya başladı (dosya yok/bozuksa false) */
-function playUrl(url: string): Promise<boolean> {
+function playUrl(url: string, rate = 1): Promise<boolean> {
   stopSpeaking();
   return new Promise((resolve) => {
     const a = new Audio(url);
+    a.playbackRate = rate;
+    a.preservesPitch = true;
     currentAudio = a;
     let ok = false;
     a.onplaying = () => (ok = true);
@@ -130,13 +158,27 @@ async function ttsSpeak(text: string, rate: number, pitch: number): Promise<void
     return;
   }
   if (typeof speechSynthesis === 'undefined') return;
+  // Uzun metinler: Chrome ~15 sn sonra okumayı kesiyor; cümle cümle okumak hem güvenli hem daha doğal duraklamalı
+  if (text.length > 140) {
+    const parts = text.match(/[^.!?…]+[.!?…]*\s*/g)?.map((t) => t.trim()).filter(Boolean) ?? [text];
+    if (parts.length > 1) {
+      const gen = speechGen;
+      for (const part of parts) {
+        if (gen !== speechGen) return;
+        await ttsSpeak(part, rate, pitch);
+      }
+      return;
+    }
+  }
+  // Doğal (sinirsel) seslerde perde oynamak sesi yapay yapar
+  const finalPitch = isNaturalVoice(trVoice) ? 1 : pitch;
   return new Promise<void>((resolve) => {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = LANG;
     if (trVoice) u.voice = trVoice;
     u.rate = rate;
-    u.pitch = pitch;
+    u.pitch = finalPitch;
     let done = false;
     const finish = () => {
       if (done) return;
@@ -157,8 +199,22 @@ async function ttsSpeak(text: string, rate: number, pitch: number): Promise<void
  * Öğretmen/veli bu metni Ses Stüdyosu'nda kaydettiyse kayıt çalınır.
  */
 export async function speak(text: string, opts: SpeakOptions = {}): Promise<void> {
+  const gen = ++speechGen;
   if (!opts.ttsOnly && (await playClipIfAny(clipKey('metin', text)))) return;
   const letters = text.replace(/[^\p{L}]/gu, '');
+  if (!letters) return;
+  // Bulut sesi (isteğe bağlı): doğal öğretmen sesi, önbellekten anında
+  if (cloudActive()) {
+    const blob = await getCloudClip(text);
+    if (gen !== speechGen) return; // bu arada başka bir şey okunmaya başlandı / durduruldu
+    if (blob) {
+      // hız ayarı: üretilen ses zaten yavaş; ayar ve çarpan yumuşatılarak uygulanır
+      const r = (baseRate / 0.75) * (opts.rateFactor ?? 1);
+      const rate = Math.min(1.15, Math.max(0.7, 0.85 + (r - 1) * 0.5));
+      if (await playBlob(blob, rate)) return;
+    }
+  }
+  if (gen !== speechGen) return;
   // Çok kısa metinler (hece) motorlarda yutulur: ek yavaşlatma
   const shortFactor = letters.length <= 3 ? 0.8 : 1;
   await ttsSpeak(text, baseRate * (opts.rateFactor ?? 1) * shortFactor, opts.pitch ?? 1.05);
@@ -212,6 +268,7 @@ export async function speakLetterSound(letter: string): Promise<LetterSoundSourc
 }
 
 export function stopSpeaking() {
+  speechGen++;
   if (currentAudio) {
     const a = currentAudio;
     currentAudio = null;

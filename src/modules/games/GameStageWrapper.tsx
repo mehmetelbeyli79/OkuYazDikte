@@ -11,7 +11,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { unlockedStage, useApp } from '../../context/AppContext';
 import { HeroAvatar } from '../../components/HeroAvatar';
 import { HeroChip, HeroPicker } from '../../components/HeroPicker';
-import { heroById, POWER_USES_PER_STAGE, TIME_WARP_MS, TIME_WARP_SCALE } from '../../data/heroes';
+import { heroById, POWER_USES_PER_STAGE, SAIL_BONUS, TIME_WARP_MS, TIME_WARP_SCALE } from '../../data/heroes';
 import {
   COMBO_AT,
   MAX_HEARTS,
@@ -27,7 +27,7 @@ import {
 import { syllableColor } from '../../lib/colors';
 import { confettiBurst } from '../../lib/celebrate';
 import { sfx } from '../../lib/sfx';
-import { speak, stopSpeaking } from '../../lib/speech';
+import { speak, speakSequence, stopSpeaking } from '../../lib/speech';
 
 // ------------------------------------------------------------------ Bölüm API'si (oyunlar için)
 
@@ -391,6 +391,78 @@ function StageRun({ game, emoji, color, n, instruction, Game, onWin, onLose, onM
         void speak('İcat kalkanı açık! Üç doğru yaparsan yıldızların iki katı!');
         return;
       }
+      case 'tamir': {
+        if (st.hearts < MAX_HEARTS) {
+          consume();
+          sfx.power();
+          st.hearts += 1;
+          setHearts(st.hearts);
+          flash('🔧 Tamir edildi! +1 ❤️', 'power');
+          void speak('Tamir modu! Bir kalp tamir edildi.');
+        } else if (!st.shield) {
+          consume();
+          sfx.shield();
+          st.shield = true;
+          setShield(true);
+          flash('🛡️ Teneke kalkan takıldı!', 'power');
+          void speak('Kalplerin dolu. Tıkır sana bir kalkan taktı!');
+        } else void speak('Her şey yolunda! Gücü sonra kullanabilirsin.');
+        return;
+      }
+      case 'cifte': {
+        const first = h.eliminate?.();
+        if (!first) {
+          void speak('Elenecek yanlış seçenek kalmadı!');
+          return;
+        }
+        consume();
+        sfx.pop();
+        first.apply();
+        flash('🐾 Pamuk iki yanlışı sildi!', 'power');
+        void speak('Pamuk’un patisi!');
+        // ikinci eleme, ilk eleme ekrana yansıdıktan sonra (oyun yeni durumla gücü yeniden kaydeder)
+        later(() => {
+          const second = powerRef.current.eliminate?.();
+          if (second) {
+            sfx.pop();
+            second.apply();
+          }
+        }, 380);
+        return;
+      }
+      case 'yelken': {
+        if (st.turbo) {
+          void speak('Yelkenlerin zaten rüzgârla dolu!');
+          return;
+        }
+        consume();
+        sfx.turbo();
+        st.turbo = true;
+        st.points += SAIL_BONUS;
+        setTurbo(true);
+        setPoints(st.points);
+        flash(`⛵ +${SAIL_BONUS} ⭐ Rüzgâr arkanda!`, 'power');
+        void speak(`Rüzgârlı yelken! ${SAIL_BONUS} bonus yıldız! Serilerde yıldızların dört katı!`);
+        return;
+      }
+      case 'bilgelik': {
+        const target = h.eliminate?.();
+        const info = h.hint?.();
+        if (!target && !info) {
+          void speak('Şu an fısıldayacak bir şey yok!');
+          return;
+        }
+        consume();
+        sfx.droneScan();
+        target?.apply();
+        if (info) {
+          setScan(info);
+          later(() => setScan(null), 5000);
+          void speak('Baykuş fısıltısı!').then(() => speakSequence(info.syl, 350, { rateFactor: 0.55 }));
+        } else void speak('Baykuş fısıltısı! Bir yanlış uçtu gitti.');
+        flash('🦉 Baykuş fısıldadı!', 'power');
+        return;
+      }
     }
   };
 
@@ -472,7 +544,7 @@ function StageRun({ game, emoji, color, n, instruction, Game, onWin, onLose, onM
         {scan && (
           <div className="pointer-events-none absolute inset-x-2 top-2 z-20 flex animate-bounce-in flex-col items-center gap-2 rounded-3xl bg-sky-950/85 p-3 text-white shadow-2xl ring-4 ring-sky-300">
             <span className="flex items-center gap-2 text-sm font-bold tracking-wide text-sky-200">
-              <Sparkles size={16} /> AKILLI DRONE TARAMASI
+              <Sparkles size={16} /> {hero.power === 'bilgelik' ? 'BAYKUŞ FISILTISI' : 'AKILLI DRONE TARAMASI'}
             </span>
             <div className="flex flex-wrap justify-center gap-2">
               {scan.syl.map((sy, i) => (

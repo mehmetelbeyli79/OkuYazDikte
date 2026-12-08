@@ -208,6 +208,23 @@ export const sfx = {
     [NOTE.E6, NOTE.G5 * 2, NOTE.C6 * 2].forEach((f, i) => tone(f, i * 0.07, 0.25, { type: 'sine', vol: 0.25 }));
     noise(0, 0.15, { from: 6000, vol: 0.15, type: 'highpass' });
   },
+  /** Çeşme Yolu: taş döndürme — yumuşak tahta "tok" */
+  rotate() {
+    tone(520, 0, 0.07, { type: 'sine', vol: 0.18, slideTo: 420 });
+  },
+  /** Su damlası: kısa, yükselen "plip" */
+  drop() {
+    tone(900, 0, 0.12, { type: 'sine', vol: 0.2, slideTo: 1600 });
+  },
+  /** Sakin müzik notası (pentatonik, uzun ve yumuşak) */
+  calmNote(freq: number) {
+    tone(freq, 0, 2.4, { type: 'sine', vol: 0.09 });
+    tone(freq * 2, 0.02, 1.6, { type: 'triangle', vol: 0.025 });
+  },
+  /** Bahçe sulandı: yumuşak çan arpeji */
+  bloom() {
+    [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6, NOTE.E6].forEach((f, i) => tone(f, i * 0.12, 1.2, { type: 'sine', vol: 0.2 }));
+  },
   /** Rütbe atlama fanfarı: "ta-ta-ta-taaa" + akor */
   fanfare() {
     const seq: [number, number, number][] = [

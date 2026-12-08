@@ -4,9 +4,10 @@ import { useApp } from '../context/AppContext';
 import { TopBar } from '../components/TopBar';
 import { navigate } from '../hooks/useHashRoute';
 import { DEFAULT_GEMINI_MODEL, type AnalyzerProvider } from '../lib/handwriting';
-import { hasTurkishVoice, listTurkishVoices, onVoicesChanged, recognitionSupported, speak, speakSyllable, turkishVoiceName } from '../lib/speech';
+import { hasTurkishVoice, listTurkishVoices, onVoicesChanged, recognitionSupported, speak, speakSyllable, turkishVoiceName, voiceQualityLabel } from '../lib/speech';
 import { clipCount } from '../lib/audioStore';
 import { DEFAULT_TTS_MODEL } from '../lib/geminiTts';
+import { CLOUD_VOICES, clearCloudCache, cloudCacheCount } from '../lib/cloudVoice';
 import { useClipsVersion } from '../hooks/useClips';
 import { trUpper } from '../lib/turkish';
 import { SOUND_CREDITS } from '../data/bundledSounds';
@@ -36,7 +37,6 @@ const PROVIDERS: { id: AnalyzerProvider; title: string; desc: string; icon: Reac
 export function Settings() {
   const { settings, updateSettings, progress, resetProgress, weak } = useApp();
   useClipsVersion();
-  const voices = listTurkishVoices();
   const [, force] = useState(0);
   const [confirmReset, setConfirmReset] = useState(false);
   useEffect(() => onVoicesChanged(() => force((n) => n + 1)), []);
@@ -84,23 +84,8 @@ export function Settings() {
               className="w-full accent-violet-600"
             />
           </label>
-          {voices.length > 1 && (
-            <label className="block">
-              <span className="text-slate-600">Türkçe ses</span>
-              <select
-                value={settings.voiceName}
-                onChange={(e) => updateSettings({ voiceName: e.target.value })}
-                className="mt-1 w-full rounded-xl border-2 border-slate-200 px-3 py-3 text-lg"
-              >
-                <option value="">Otomatik (en net ses)</option>
-                {voices.map((v) => (
-                  <option key={v.name} value={v.name}>
-                    {v.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          <VoicePicker />
+          <CloudVoicePanel />
           <label className="flex items-center gap-3">
             <input type="checkbox" className="h-6 w-6 accent-violet-600" checked={settings.repeatSyllables} onChange={(e) => updateSettings({ repeatSyllables: e.target.checked })} />
             <span className="text-slate-700">Heceleri iki kez söyle ("na … na") — kısa heceler daha iyi anlaşılır</span>
@@ -198,7 +183,7 @@ export function Settings() {
           {a.provider !== 'gemini' && (
             <label className="block">
               <span className="text-slate-600">
-                Gemini API anahtarı (isteğe bağlı —{a.provider === 'otomatik' ? ' dikteyi yapay zekâ ile okumak ve' : ''} Ses Stüdyosu'nda ses üretmek için)
+                Gemini API anahtarı (isteğe bağlı —{a.provider === 'otomatik' ? ' dikteyi yapay zekâ ile okumak,' : ''} bulut sesi ve Ses Stüdyosu'nda ses üretmek için)
               </span>
               <input
                 type="password"
@@ -317,5 +302,128 @@ export function Settings() {
         </section>
       </div>
     </>
+  );
+}
+
+const SAMPLE = 'Merhaba! Ben senin okuma arkadaşınım. Haydi, birlikte okuyalım!';
+
+/** Cihazdaki Türkçe sesler: kalite etiketiyle listelenir, her biri dinlenip seçilebilir */
+function VoicePicker() {
+  const { settings, updateSettings } = useApp();
+  const voices = listTurkishVoices();
+  const active = turkishVoiceName();
+  if (!voices.length) return null;
+  const choose = (name: string) => {
+    updateSettings({ voiceName: name });
+    // seçim uygulandıktan sonra örnek cümleyi okut
+    setTimeout(() => void speak(SAMPLE, { ttsOnly: true }), 60);
+  };
+  return (
+    <div className="space-y-2">
+      <p className="text-slate-600">
+        Cihaz sesi <span className="text-sm">(dokunup dinleyin, beğendiğinizi seçin)</span>
+      </p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <button
+          onClick={() => choose('')}
+          className={`flex items-center gap-2 rounded-2xl px-3 py-2 text-left ring-2 ${settings.voiceName === '' ? 'bg-teal-50 ring-teal-500' : 'bg-white ring-slate-200'}`}
+          data-voice=""
+        >
+          <Volume2 className="shrink-0 text-teal-600" />
+          <span>
+            <b className="block">Otomatik</b>
+            <span className="text-sm text-slate-500">En doğal ses seçilir{active ? `: ${active}` : ''}</span>
+          </span>
+        </button>
+        {voices.map((v) => (
+          <button
+            key={v.name}
+            onClick={() => choose(v.name)}
+            className={`flex items-center gap-2 rounded-2xl px-3 py-2 text-left ring-2 ${settings.voiceName === v.name ? 'bg-teal-50 ring-teal-500' : 'bg-white ring-slate-200'}`}
+            data-voice={v.name}
+          >
+            <Volume2 className="shrink-0 text-teal-600" />
+            <span className="min-w-0">
+              <b className="block truncate">{v.name.replace(/^Microsoft |^Google /, '').replace(/ - Turkish.*| \(Turkey\)/i, '')}</b>
+              <span className="text-sm text-slate-500">{voiceQualityLabel(v)}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="rounded-2xl bg-sky-50 p-3 text-sm text-slate-700">
+        💡 <b>En güzel cihaz sesi için:</b> bilgisayarda <b>Microsoft Edge</b> ile açın ve “Emel (Doğal)” sesini seçin. iPhone/iPad’de
+        Ayarlar › Erişilebilirlik › Seslendirilen İçerik › Sesler › Türkçe bölümünden “Yelda (Gelişmiş)” sesini indirin. Android’de
+        Google Konuşma Hizmetleri’nden yüksek kaliteli Türkçe ses paketini indirin.
+      </p>
+    </div>
+  );
+}
+
+/** Bulut sesi (Gemini TTS): en doğal öğretmen sesi; anahtar gerektirir, sesler cihazda saklanır */
+function CloudVoicePanel() {
+  const { settings, updateSettings } = useApp();
+  const [count, setCount] = useState<number | null>(null);
+  const hasKey = !!settings.analyzer.apiKey?.trim();
+  useEffect(() => {
+    void cloudCacheCount().then(setCount);
+  }, [settings.cloudVoice, settings.cloudVoiceName]);
+  return (
+    <div className="space-y-2 rounded-2xl bg-gradient-to-r from-violet-50 to-fuchsia-50 p-3 ring-2 ring-violet-200">
+      <label className="flex items-center gap-3">
+        <input
+          type="checkbox"
+          className="h-6 w-6 accent-violet-600"
+          checked={settings.cloudVoice}
+          onChange={(e) => updateSettings({ cloudVoice: e.target.checked })}
+          data-cloud-toggle
+        />
+        <span>
+          <b className="text-violet-800">✨ Bulut sesi (en doğal öğretmen sesi)</b>
+          <span className="block text-sm text-slate-600">
+            Metinler Gemini yapay zekâ sesiyle okunur ve bu cihaza kaydedilir; aynı metin sonra internetsiz çalar.
+          </span>
+        </span>
+      </label>
+      {settings.cloudVoice && (
+        <>
+          {!hasKey && (
+            <p className="rounded-xl bg-amber-100 p-2 text-sm font-bold text-amber-900">
+              Bulut sesi için aşağıdaki “Dikte” bölümüne Gemini API anahtarı girin. Anahtar yokken cihaz sesi kullanılır.
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={settings.cloudVoiceName}
+              onChange={(e) => updateSettings({ cloudVoiceName: e.target.value })}
+              className="min-w-0 flex-1 rounded-xl border-2 border-violet-200 px-3 py-2 text-base"
+              aria-label="Bulut sesi seçimi"
+            >
+              {CLOUD_VOICES.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+            <button onClick={() => void speak(SAMPLE)} className="btn-secondary !py-2 !text-base" disabled={!hasKey}>
+              <Volume2 /> Dinle
+            </button>
+          </div>
+          <p className="text-xs text-slate-500">
+            Okunacak metinler (ör. karşılamadaki çocuk adı) Google’a gönderilir. İlk okumada 1–3 sn gecikme olabilir. Kayıtlı bulut sesi:{' '}
+            {count ?? '…'}{' '}
+            <button
+              className="underline"
+              onClick={() =>
+                void clearCloudCache()
+                  .then(cloudCacheCount)
+                  .then(setCount)
+              }
+            >
+              temizle
+            </button>
+          </p>
+        </>
+      )}
+    </div>
   );
 }

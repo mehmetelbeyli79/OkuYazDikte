@@ -1,4 +1,5 @@
 import { LETTER_GROUPS, LETTER_ORDER } from './mebCurriculum';
+import { STORIES } from './storiesAndListening';
 
 export interface ProgressCounters {
   tracing: number;
@@ -29,6 +30,8 @@ export interface ExtraProgress {
   gamesPlayed: string[];
   /** Hata Kumbarası: kelime → üst üste doğru sayısı */
   kumbara: Record<string, number>;
+  /** Çeşme Yolu (rahatlatıcı bulmaca): tamamlanan en yüksek seviye */
+  cesmeLevel: number;
 }
 
 export const DEFAULT_EXTRA: ExtraProgress = {
@@ -42,6 +45,7 @@ export const DEFAULT_EXTRA: ExtraProgress = {
   weakCleared: 0,
   gamesPlayed: [],
   kumbara: {},
+  cesmeLevel: 0,
 };
 
 export interface BadgeCtx {
@@ -74,6 +78,11 @@ export interface BadgeDef {
 
 const letterIndex = (c: BadgeCtx) => LETTER_ORDER.indexOf(c.currentLetter);
 const stageDone = (c: BadgeCtx, game: string, n: number) => (c.stages[game]?.[n - 1] ?? 0) > 0;
+
+/** Kahramanların hepsi (rozet: Kahraman Takımı) */
+export const ALL_HERO_IDS = ['iskender', 'yigit', 'mavi-ay', 'icat', 'tikir', 'defne', 'deniz', 'bilge'];
+const powers = (c: BadgeCtx, id: string) => c.extra.powerUses[id] ?? 0;
+const stage10Count = (c: BadgeCtx) => ALL_STAGE_GAMES.filter((g) => stageDone(c, g, 10)).length;
 
 /** 8 oyun: macera haritalı oyunların kimlikleri (rozet koşulları için) */
 export const ALL_STAGE_GAMES = ['araba', 'balon', 'roket', 'drone', 'tren', 'sifre', 'av', 'ikiz'];
@@ -117,4 +126,26 @@ export const BADGES: BadgeDef[] = [
   { id: 'kirlangic-uzman', category: 'kahraman', emoji: '🛸', title: 'Kırlangıç Teknoloji Uzmanı', description: 'Yiğit’in drone taramasını 10 kez kullandın.', earned: (c) => (c.extra.powerUses.yigit ?? 0) >= 10 },
   { id: 'hata-avcisi', category: 'kahraman', emoji: '🏺', title: 'Hata Avcısı', description: 'Hata Kumbarası’ndaki 10 zor kelimeyi öğrenerek temizledin.', earned: (c) => c.extra.weakCleared >= 10 },
   { id: 'efsane-okur', category: 'genel', emoji: '👑', title: 'Efsane Okur', description: 'Toplam 1000 yıldıza ulaştın.', earned: (c) => c.stars >= 1000 },
+
+  // ---- Yeni 20 rozet (Çınar Sokağı Tayfası, Çeşme Yolu ve uzun soluklu hedefler)
+  { id: 'yildiz-250', category: 'genel', emoji: '🌠', title: 'Kayan Yıldız', description: '250 yıldız topladın.', earned: (c) => c.stars >= 250 },
+  { id: 'yildiz-500', category: 'genel', emoji: '🌌', title: 'Samanyolu', description: '500 yıldız topladın.', earned: (c) => c.stars >= 500 },
+  { id: 'seri-14', category: 'kahraman', emoji: '🗓️', title: 'İki Haftalık Azim', description: '14 gün üst üste çalıştın.', earned: (c) => c.streak >= 14 },
+  { id: 'seri-30', category: 'kahraman', emoji: '🌙', title: 'Ayın Kahramanı', description: '30 gün üst üste çalıştın.', earned: (c) => c.streak >= 30 },
+  { id: 'kalem-100', category: 'genel', emoji: '🪶', title: 'Hattat Çırağı', description: '100 harf yazdın.', earned: (c) => c.counters.tracing >= 100 },
+  { id: 'okur-100', category: 'okuma', emoji: '📜', title: 'Yüz Kere Maşallah', description: '100 kez doğru okudun.', earned: (c) => c.counters.reading >= 100 },
+  { id: 'dikte-15', category: 'okuma', emoji: '🖋️', title: 'Dikte Ustası', description: '15 dikte çalışması yaptın.', earned: (c) => c.counters.dictation >= 15 },
+  { id: 'hikaye-tumu', category: 'okuma', emoji: '🏛️', title: 'Kütüphane Kâşifi', description: 'Bütün hikâyeleri en az bir kez okudun.', earned: (c) => STORIES.every((st) => c.extra.storyIds.includes(st.id)) },
+  { id: 'dinleme-10', category: 'okuma', emoji: '🎧', title: 'Kulak Kesildim', description: '10 dinleme etkinliği tamamladın.', earned: (c) => c.extra.listeningDone >= 10 },
+  { id: 'hazine-avcisi', category: 'oyun', emoji: '💰', title: 'Hazine Avcısı', description: 'Bir oyunda 10. bölümdeki büyük hazineyi açtın.', earned: (c) => stage10Count(c) >= 1 },
+  { id: 'harita-fatihi', category: 'oyun', emoji: '🗺️', title: 'Harita Fatihi', description: '4 farklı oyunda 10. bölümü bitirdin.', earned: (c) => stage10Count(c) >= 4 },
+  { id: 'cesme-10', category: 'oyun', emoji: '⛲', title: 'Su Yolcusu', description: 'Çeşme Yolu’nda 10 bahçeyi suladın.', earned: (c) => c.extra.cesmeLevel >= 10 },
+  { id: 'cesme-30', category: 'oyun', emoji: '🌷', title: 'Bahçıvan Ustası', description: 'Çeşme Yolu’nun 30 bahçesinin hepsini suladın.', earned: (c) => c.extra.cesmeLevel >= 30 },
+  { id: 'tikir-dostu', category: 'kahraman', emoji: '🤖', title: 'Tıkır’ın Dostu', description: 'Tıkır’ın Tamir Modu’nu 10 kez kullandın.', earned: (c) => powers(c, 'tikir') >= 10 },
+  { id: 'pamuk-patisi', category: 'kahraman', emoji: '🐾', title: 'Pamuk’un Patisi', description: 'Defne ile Pamuk’un gücünü 10 kez kullandın.', earned: (c) => powers(c, 'defne') >= 10 },
+  { id: 'vapur-kaptani', category: 'kahraman', emoji: '⛴️', title: 'Vapur Kaptanı', description: 'Kaptan Deniz’in Rüzgârlı Yelken’ini 10 kez kullandın.', earned: (c) => powers(c, 'deniz') >= 10 },
+  { id: 'baykus-ogrencisi', category: 'kahraman', emoji: '🦉', title: 'Baykuşun Öğrencisi', description: 'Bilge Baykuş’un fısıltısını 10 kez dinledin.', earned: (c) => powers(c, 'bilge') >= 10 },
+  { id: 'mavi-ay-bekcisi', category: 'kahraman', emoji: '🌕', title: 'Mavi Ay Bekçisi', description: 'Mavi Ay Ekibi’nin Zaman Bükümü’nü 10 kez kullandın.', earned: (c) => powers(c, 'mavi-ay') >= 10 },
+  { id: 'mucit-cirak', category: 'kahraman', emoji: '🛠️', title: 'Mucit Çırağı', description: 'İcat Ekibi’nin kalkanını 10 kez açtın.', earned: (c) => powers(c, 'icat') >= 10 },
+  { id: 'kahraman-takimi', category: 'kahraman', emoji: '🤝', title: 'Kahraman Takımı', description: '8 kahramanın gücünü en az bir kez kullandın.', earned: (c) => ALL_HERO_IDS.every((h) => powers(c, h) >= 1) },
 ];

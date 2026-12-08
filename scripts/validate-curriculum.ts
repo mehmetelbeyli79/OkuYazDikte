@@ -9,6 +9,7 @@ import {
   cumulativeLetters, lettersOf,
 } from '../src/data/mebCurriculum.ts';
 import { HERO_RANKS } from '../src/data/heroRanks.ts';
+import { HEROES } from '../src/data/heroes.ts';
 import { STORIES, LISTENING, PYRAMIDS, sentenceRange } from '../src/data/storiesAndListening.ts';
 
 const errors: string[] = [];
@@ -45,6 +46,13 @@ for (const g of LETTER_GROUPS) {
 
 for (const v of TEMPLATE_VERBS) {
   if (lettersOf(v).some((c) => !alphabet.has(c))) errors.push(`Şablon fiili alfabe dışı: ${v}`);
+}
+
+// Kahraman kimlikleri benzersiz olmalı (seçili kahraman kimlikle saklanır)
+{
+  const ids = HEROES.map((h) => h.id);
+  const dup = ids.filter((id, i) => ids.indexOf(id) !== i);
+  if (dup.length) errors.push(`Kahraman kimliği tekrar ediyor: ${dup.join(', ')}`);
 }
 
 // Kahraman rütbeleri: 0'dan başlamalı, kesin artan eşikler, benzersiz kimlikler
@@ -109,7 +117,7 @@ if (errors.length) {
   for (const e of errors) console.error('  - ' + e);
   process.exit(1);
 }
-console.log(`✓ Veri seti doğrulandı: ${LETTER_GROUPS.length} grup, ${wordCount} kelime, ${sentenceCount} cümle, ${HERO_RANKS.length} kahraman rütbesi, ${STORIES.length} hikâye, ${LISTENING.length} dinleme metni, ${PYRAMIDS.length} kelime merdiveni.`);
+console.log(`✓ Veri seti doğrulandı: ${LETTER_GROUPS.length} grup, ${wordCount} kelime, ${sentenceCount} cümle, ${HERO_RANKS.length} kahraman rütbesi, ${HEROES.length} kahraman, ${STORIES.length} hikâye, ${LISTENING.length} dinleme metni, ${PYRAMIDS.length} kelime merdiveni.`);
 for (const g of LETTER_GROUPS) {
   console.log(`  ${g.title} [${g.letters.join(' ')}] → ${g.words.length} kelime, ${g.sentences.length} cümle`);
 }

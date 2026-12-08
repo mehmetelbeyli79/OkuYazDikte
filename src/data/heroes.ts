@@ -7,8 +7,8 @@
  * Değerleri değiştirmek kayıtlı ilerlemeyi bozmaz.
  */
 
-export type HeroPower = 'isabet' | 'tarama' | 'zaman' | 'kalkan';
-export type AvatarKind = 'iskender' | 'yigit' | 'mavi-ay' | 'icat';
+export type HeroPower = 'isabet' | 'tarama' | 'zaman' | 'kalkan' | 'tamir' | 'cifte' | 'yelken' | 'bilgelik';
+export type AvatarKind = 'iskender' | 'yigit' | 'mavi-ay' | 'icat' | 'tikir' | 'defne' | 'deniz' | 'bilge';
 
 export interface Hero {
   /** Kalıcı kimlik (değiştirmeyin; seçili kahraman bununla saklanır) */
@@ -33,6 +33,8 @@ export const POWER_USES_PER_STAGE = 2;
 /** Zaman Bükümü: süre ve yavaşlatma oranı */
 export const TIME_WARP_MS = 10_000;
 export const TIME_WARP_SCALE = 0.5;
+/** Rüzgârlı Yelken: anında verilen bonus puan */
+export const SAIL_BONUS = 5;
 
 export const HEROES: Hero[] = [
   {
@@ -85,6 +87,59 @@ export const HEROES: Hero[] = [
     powerName: 'İcat Kalkanı & Turbo',
     powerDesc: 'İlk hatada kalbini korur ve bu bölümde 3 seri doğruda yıldızları ×2 yapar.',
     unlockStars: 300,
+    unlockStage: 10,
+  },
+  // ---- Çınar Sokağı Tayfası (özgün karakterler)
+  {
+    id: 'tikir',
+    name: 'Tıkır',
+    title: 'Çınar Sokağı’nın Robotu',
+    story: 'Eski bir radyonun parçalarından yapılmış, kalbi kocaman tenekeden robot. Bozulan her şeyi tamir eder, en çok da arkadaşlarının moralini!',
+    avatar: 'tikir',
+    color: '#64748b',
+    power: 'tamir',
+    powerName: 'Tamir Modu',
+    powerDesc: 'Kaybedilen bir kalbi tamir eder. Kalplerin doluysa seni bir kez koruyan kalkan takar.',
+    unlockStars: 80,
+    unlockStage: 3,
+  },
+  {
+    id: 'defne',
+    name: 'Defne & Pamuk',
+    title: 'Büyüteçli Kaşifler',
+    story: 'Defne elinde büyüteciyle her ipucunu bulur; beyaz kedisi Pamuk da yanlış yolları koklayıp hemen anlar.',
+    avatar: 'defne',
+    color: '#db2777',
+    power: 'cifte',
+    powerName: 'Pamuk’un Patisi',
+    powerDesc: 'Pamuk iki yanlış seçeneği birden patisiyle oyundan çıkarır.',
+    unlockStars: 220,
+    unlockStage: 6,
+  },
+  {
+    id: 'deniz',
+    name: 'Kaptan Deniz',
+    title: 'Boğaz’ın Minik Kaptanı',
+    story: 'Küçük vapuruyla iki kıta arasında yolcu taşıyan neşeli kaptan. Rüzgârı arkasına alınca kimse ona yetişemez.',
+    avatar: 'deniz',
+    color: '#0369a1',
+    power: 'yelken',
+    powerName: 'Rüzgârlı Yelken',
+    powerDesc: 'Hemen 5 bonus yıldız kazandırır ve bu bölümde serilerde yıldızları ×4 yapar.',
+    unlockStars: 420,
+    unlockStage: 8,
+  },
+  {
+    id: 'bilge',
+    name: 'Bilge Baykuş',
+    title: 'Gece Kütüphanecisi',
+    story: 'Mahalle kütüphanesinin gece bekçisi, bin kitap okumuş bilge baykuş. Bir kelimeye bakınca sırrını hemen fısıldar.',
+    avatar: 'bilge',
+    color: '#7c3aed',
+    power: 'bilgelik',
+    powerName: 'Baykuş Fısıltısı',
+    powerDesc: 'Bir yanlış seçeneği siler ve aranan kelimeyi hece hece yavaşça fısıldar.',
+    unlockStars: 650,
     unlockStage: 10,
   },
 ];

@@ -3,7 +3,8 @@ import type { AvatarKind } from '../data/heroes';
 
 /**
  * Kahraman avatarları — özgün, çocuk dostu SVG çizimler.
- * Tek bir "çocuk" figürü (Kid) farklı saç, kıyafet ve aksesuarlarla dört kahramana dönüşür.
+ * Tek bir "çocuk" figürü (Kid) farklı saç, kıyafet ve aksesuarlarla kahramanlara dönüşür; Tıkır (robot) ve
+ * Bilge Baykuş ayrı çizimlerdir.
  */
 
 type HairStyle = 'kirpi' | 'kisa' | 'kivircik' | 'oruk' | 'kep';
@@ -204,6 +205,134 @@ function Scene({ kind, uid }: { kind: AvatarKind; uid: string }) {
           />
         </>
       );
+    case 'tikir':
+      return (
+        <g transform="translate(60 64)">
+          {/* anten */}
+          <path d="M0 -40 V-52" stroke="#475569" strokeWidth="3" />
+          <circle cx="0" cy="-54" r="5" fill="#f43f5e" className="animate-twinkle" />
+          {/* baş: teneke kutu */}
+          <rect x="-28" y="-42" width="56" height="44" rx="12" fill="#cbd5e1" stroke="#475569" strokeWidth="3" />
+          <rect x="-22" y="-34" width="44" height="22" rx="8" fill="#0f172a" />
+          <circle cx="-10" cy="-23" r="6" fill="#67e8f9" />
+          <circle cx="10" cy="-23" r="6" fill="#67e8f9" />
+          <circle cx="-8" cy="-25" r="2" fill="#fff" />
+          <circle cx="12" cy="-25" r="2" fill="#fff" />
+          {/* radyo ızgarası ağız */}
+          {[-12, -6, 0, 6, 12].map((x) => (
+            <rect key={x} x={x - 1.5} y="-8" width="3" height="7" rx="1.5" fill="#64748b" />
+          ))}
+          <circle cx="-30" cy="-20" r="5" fill="#f59e0b" stroke="#475569" strokeWidth="2" />
+          <circle cx="30" cy="-20" r="5" fill="#f59e0b" stroke="#475569" strokeWidth="2" />
+          {/* gövde */}
+          <rect x="-24" y="4" width="48" height="40" rx="10" fill="#94a3b8" stroke="#475569" strokeWidth="3" />
+          <circle cx="-8" cy="20" r="8" fill="#fde68a" stroke="#475569" strokeWidth="2" />
+          <path d="M-8 20 L-4 15" stroke="#b45309" strokeWidth="2" strokeLinecap="round" />
+          <path d="M6 14 H16 M6 20 H16 M6 26 H16" stroke="#475569" strokeWidth="2.5" strokeLinecap="round" />
+          {/* kalp yaması */}
+          <path d="M0 38 C-6 32 -12 36 -8 41 L0 46 L8 41 C12 36 6 32 0 38 Z" fill="#f43f5e" transform="translate(0 -6) scale(0.7)" />
+        </g>
+      );
+    case 'defne':
+      return (
+        <>
+          <Kid
+            x={52}
+            y={60}
+            skin="#f4cba5"
+            hair="#7c2d12"
+            style="oruk"
+            shirt="#db2777"
+            look={1}
+            front={
+              <g>
+                {/* büyüteç */}
+                <g transform="translate(26 30) rotate(-25)">
+                  <rect x="-2.5" y="8" width="5" height="18" rx="2" fill="#78350f" />
+                  <circle cx="0" cy="0" r="10" fill="#bae6fd" fillOpacity="0.6" stroke="#f59e0b" strokeWidth="3.5" />
+                  <path d="M-4 -4 A6 6 0 0 1 2 -6" stroke="#fff" strokeWidth="2" fill="none" />
+                </g>
+              </g>
+            }
+          />
+          {/* beyaz kedi Pamuk */}
+          <g transform="translate(92 92)">
+            <ellipse cx="0" cy="10" rx="14" ry="10" fill="#fff" stroke="#cbd5e1" strokeWidth="1.5" />
+            <circle cx="0" cy="-6" r="11" fill="#fff" stroke="#cbd5e1" strokeWidth="1.5" />
+            <path d="M-10 -12 L-9 -22 L-3 -15 Z M10 -12 L9 -22 L3 -15 Z" fill="#fff" stroke="#cbd5e1" strokeWidth="1.5" />
+            <path d="M-8.5 -18 L-6 -15 M8.5 -18 L6 -15" stroke="#fda4af" strokeWidth="2" />
+            <circle cx="-4" cy="-7" r="1.8" fill="#16a34a" />
+            <circle cx="4" cy="-7" r="1.8" fill="#16a34a" />
+            <path d="M-1.5 -3 L1.5 -3 L0 -1.5 Z" fill="#fb7185" />
+            <path d="M-12 -3 H-5 M-12 0 H-5 M12 -3 H5 M12 0 H5" stroke="#94a3b8" strokeWidth="0.8" />
+            <path d="M13 12 C22 10 22 0 18 -2" stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" />
+          </g>
+        </>
+      );
+    case 'deniz':
+      return (
+        <>
+          {/* deniz, martı ve küçük vapur */}
+          <path d="M70 26 l4 -3 l4 3 M80 18 l3 -2 l3 2" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" />
+          <g transform="translate(92 74)">
+            <path d="M-18 0 H18 L13 9 H-13 Z" fill="#fff" stroke="#1e3a8a" strokeWidth="2" />
+            <rect x="-10" y="-8" width="18" height="8" rx="2" fill="#fde68a" stroke="#1e3a8a" strokeWidth="1.5" />
+            <rect x="2" y="-16" width="5" height="8" fill="#e11d48" />
+          </g>
+          <Kid
+            x={50}
+            y={60}
+            skin="#e9b98e"
+            hair="#3f2a1d"
+            style="kisa"
+            shirt="#1e3a8a"
+            look={1}
+            front={
+              <g>
+                {/* kaptan şapkası */}
+                <path d="M-24 -10 C-24 -30 24 -30 24 -10 Z" fill="#fff" stroke="#1e3a8a" strokeWidth="2" />
+                <rect x="-25" y="-12" width="50" height="7" rx="3" fill="#1e3a8a" />
+                <path d="M-6 -22 L0 -26 L6 -22 L0 -18 Z" fill="#f59e0b" />
+                {/* çizgili yaka */}
+                <path d="M-18 40 H18 M-20 46 H20 M-22 52 H22" stroke="#fff" strokeWidth="2.5" />
+                <path d="M-8 33 L0 44 L8 33" fill="#e11d48" />
+              </g>
+            }
+          />
+          <path d="M0 104 Q15 98 30 104 T60 104 T90 104 T120 104 V120 H0 Z" fill="#38bdf8" opacity="0.85" />
+        </>
+      );
+    case 'bilge':
+      return (
+        <g transform="translate(60 64)">
+          {/* gövde */}
+          <ellipse cx="0" cy="12" rx="32" ry="36" fill="#a16207" />
+          <ellipse cx="0" cy="20" rx="20" ry="24" fill="#fde68a" />
+          {[8, 16, 24, 32].map((y) => (
+            <path key={y} d={`M-8 ${y} q4 4 8 0 q4 4 8 0`} stroke="#ca8a04" strokeWidth="1.6" fill="none" />
+          ))}
+          {/* kulak tüyleri */}
+          <path d="M-26 -20 L-30 -40 L-14 -28 Z M26 -20 L30 -40 L14 -28 Z" fill="#854d0e" />
+          {/* gözler + gözlük */}
+          <circle cx="-12" cy="-12" r="11" fill="#fff" />
+          <circle cx="12" cy="-12" r="11" fill="#fff" />
+          <circle cx="-11" cy="-11" r="5.5" fill="#1e293b" />
+          <circle cx="11" cy="-11" r="5.5" fill="#1e293b" />
+          <circle cx="-9.5" cy="-13" r="1.8" fill="#fff" />
+          <circle cx="12.5" cy="-13" r="1.8" fill="#fff" />
+          <circle cx="-12" cy="-12" r="12.5" fill="none" stroke="#7c3aed" strokeWidth="2.5" />
+          <circle cx="12" cy="-12" r="12.5" fill="none" stroke="#7c3aed" strokeWidth="2.5" />
+          <path d="M0 -12 H0.1" stroke="#7c3aed" strokeWidth="3" />
+          <path d="M-4 0 L0 7 L4 0 Z" fill="#f59e0b" />
+          {/* kitap */}
+          <g transform="translate(0 40)">
+            <path d="M-24 -6 L0 -2 L24 -6 V10 L0 14 L-24 10 Z" fill="#7c3aed" />
+            <path d="M-21 -4 L-1 0 V12 L-21 8 Z M21 -4 L1 0 V12 L21 8 Z" fill="#fff" />
+          </g>
+          {/* ay */}
+          <path d="M36 -44 A10 10 0 1 0 46 -32 A8 8 0 1 1 36 -44 Z" fill="#fef08a" />
+        </g>
+      );
   }
 }
 
@@ -212,6 +341,10 @@ const BG: Record<AvatarKind, [string, string]> = {
   yigit: ['#bae6fd', '#0ea5e9'],
   'mavi-ay': ['#c7d2fe', '#312e81'],
   icat: ['#99f6e4', '#0f766e'],
+  tikir: ['#e2e8f0', '#64748b'],
+  defne: ['#fce7f3', '#db2777'],
+  deniz: ['#e0f2fe', '#0369a1'],
+  bilge: ['#ddd6fe', '#3b0764'],
 };
 
 interface Props {

@@ -1,4 +1,4 @@
-import { useApp } from '../context/AppContext';
+import { maxStageReached, useApp } from '../context/AppContext';
 import { BADGES, BADGE_CATEGORIES } from '../data/badges';
 import { BadgeMedal } from '../components/BadgeMedal';
 import { TopBar } from '../components/TopBar';
@@ -6,6 +6,8 @@ import { useSpeakOnMount } from '../hooks/useSpeakOnMount';
 import { speak } from '../lib/speech';
 import { HeroEmblem } from '../components/HeroEmblem';
 import { HERO_RANKS, rankProgress, rankRange } from '../data/heroRanks';
+import { HEROES, isHeroUnlocked, unlockText } from '../data/heroes';
+import { HeroAvatar } from '../components/HeroAvatar';
 
 export function Badges() {
   const { progress } = useApp();
@@ -24,13 +26,15 @@ export function Badges() {
     { label: 'Akıcı okuma', value: progress.extra.fluencyDone, emoji: '🐆' },
     { label: 'En uzun seri', value: progress.extra.bestStreak, emoji: '⚡' },
     { label: 'Kumbaradan', value: progress.extra.weakCleared, emoji: '🏺' },
+    { label: 'Sulanan bahçe', value: progress.extra.cesmeLevel, emoji: '⛲' },
+    { label: 'Rozet', value: progress.badges.length, emoji: '🏅' },
   ];
 
   return (
     <>
       <TopBar title="Rozetlerim" emoji="🏆" instruction={summary} color="#db2777" />
       <div className="page space-y-5">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           {stats.map((s) => (
             <div key={s.label} className="card flex flex-col items-center !p-3">
               <span className="text-3xl">{s.emoji}</span>
@@ -41,6 +45,7 @@ export function Badges() {
         </div>
         <RankCard stars={progress.stars} />
         <RankShowcase stars={progress.stars} />
+        <HeroShowcase />
 
         <h2 className="pt-2 text-2xl font-bold text-slate-700">
           🏅 Rozet Koleksiyonum <span className="text-lg text-slate-400">({BADGES.filter((b) => progress.badges.includes(b.id)).length} / {BADGES.length})</span>
@@ -143,13 +148,51 @@ function RankCard({ stars }: { stars: number }) {
   );
 }
 
+/** Kahramanlarım: açılanlar renkli, kilitliler gri; her birinin gücünü kaç kez kullandığın */
+function HeroShowcase() {
+  const { progress } = useApp();
+  const maxStage = maxStageReached(progress.game);
+  const openCount = HEROES.filter((h) => isHeroUnlocked(h, progress.stars, maxStage)).length;
+  return (
+    <section aria-label="Kahramanlarım" data-heroes>
+      <h2 className="mb-3 text-2xl font-bold text-slate-700">
+        🦸 Kahramanlarım <span className="text-lg text-slate-400">({openCount} / {HEROES.length})</span>
+      </h2>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {HEROES.map((h) => {
+          const open = isHeroUnlocked(h, progress.stars, maxStage);
+          const uses = progress.extra.powerUses[h.id] ?? 0;
+          return (
+            <button
+              key={h.id}
+              data-hero={h.id}
+              onClick={() => void speak(open ? `${h.name}, ${h.title}. ${h.story} Süper gücü: ${h.powerName}.` : `${h.name} henüz kilitli. ${unlockText(h)}`)}
+              className={`flex flex-col items-center gap-1 rounded-3xl p-3 text-center transition active:scale-95 ${open ? 'bg-white shadow-md ring-2' : 'bg-slate-100 ring-2 ring-slate-200'}`}
+              style={open ? { ['--tw-ring-color' as string]: h.color } : undefined}
+            >
+              <HeroAvatar kind={h.avatar} size={88} locked={!open} />
+              <span className={`text-lg font-bold leading-tight ${open ? '' : 'text-slate-400'}`} style={open ? { color: h.color } : undefined}>
+                {h.name}
+              </span>
+              <span className="text-xs font-bold text-slate-500">{h.title}</span>
+              <span className={`mt-1 rounded-full px-2 py-0.5 text-xs font-bold ${open ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-500'}`}>
+                {open ? `⚡ ${h.powerName} · ${uses} kez` : `🔒 ${h.unlockStars} ⭐`}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 /** Tüm rütbelerin vitrini: kazanılanlar altın çerçeveli, kilitliler gri silüet */
 function RankShowcase({ stars }: { stars: number }) {
   const { index: currentIdx } = rankProgress(stars);
   return (
     <section aria-label="Kahraman yolculuğu">
       <h2 className="mb-3 text-2xl font-bold text-slate-700">🗺️ Kahraman Yolculuğu</h2>
-      <ol className="flex snap-x gap-3 overflow-x-auto pb-3 lg:grid lg:grid-cols-7 lg:overflow-visible">
+      <ol className="flex snap-x gap-3 overflow-x-auto pb-3 lg:grid lg:grid-cols-5 lg:overflow-visible">
         {HERO_RANKS.map((r, i) => {
           const earned = i <= currentIdx;
           const isCurrent = i === currentIdx;

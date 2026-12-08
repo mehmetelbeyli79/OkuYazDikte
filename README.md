@@ -38,7 +38,8 @@ OkuYaz/
    │  ├─ letterStrokes.ts      # 29 dik temel harfin yazılış yönü (vuruş) verisi
    │  ├─ storiesAndListening.ts # Hikâyeler, dinleme metinleri, kelime merdivenleri (harf kilitli)
    │  ├─ dailyTasks.ts         # Günlük 3 görev havuzu ve tarih tohumlu seçim
-   │  └─ badges.ts             # 32 rozet, 4 kategori
+   │  ├─ heroes.ts             # 8 kahraman ve güçleri
+   │  └─ badges.ts             # 52 rozet, 4 kategori
    ├─ lib/
    │  ├─ turkish.ts            # Heceleme, normalizasyon, Levenshtein, okuma değerlendirme
    │  ├─ speech.ts             # TTS + konuşma tanıma (Web Speech API / Capacitor yerel eklenti)
@@ -176,6 +177,7 @@ Ortak kurallar (`src/modules/games/shared.tsx`):
 | 🔐 **Gizli Sandık Şifresi** | Kelime okunur; harf silindirleri yukarı/aşağı çevrilip "Kilidi Aç" ile şifre denenir. Yanlış şifrede kelime hece hece okunur. |
 | 🎯 **Kelime Avı** | 6 hedef arasından okunan kelime süre bitmeden vurulur. Süre biterse 1 kalp gider, hedefler karışır. |
 | 🔗 **İkiz Kelime** | Soldaki heceli kelime sağdaki bitişik ikizine bağlanır; doğru eşleşme parlayan enerji çizgisiyle birleşir. |
+| ⛲ **Çeşme Yolu** (rahatlatıcı) | Kelimesiz, süresiz, cansız bulmaca. Taş kanallar döndürülür; çeşmenin suyu bütün bahçeye ulaşınca laleler açar. 30 bahçe (3×3 → 7×7), bölüm başına 3 ipucu, isteğe bağlı sakin müzik, yeni bahçe başına +2 ⭐. Mantık: `src/lib/pipePuzzle.ts` (tohumlu, her seviye çözülebilir). |
 | 👂 Dinle ve Bul · 🧱 Heceleri Birleştir | Önceki oyunlar, değişmeden duruyor. |
 
 ### Macera haritası (`src/modules/games/GameStageWrapper.tsx`)
@@ -204,6 +206,13 @@ Kahraman Oyun Merkezi'nden veya harita ekranından seçilir. Gücü her bölümd
 | Yiğit, Kod Adı: Kırlangıç | Açık | **Akıllı Drone Taraması:** kelimeyi renkli hecelere ayırır, aranan heceyi parlatıp yavaşça okur. |
 | Sinan & Elif, Mavi Ay Ekibi | 150 ⭐ veya 5. bölüm | **Zaman Bükümü:** hareketli oyunlarda (araba, balon) 10 sn %50 yavaşlatır. Sabit oyunlarda (roket, drone) 1 kalp geri getirir. |
 | Aslan & Selim, Kırlangıç İcat Ekibi | 300 ⭐ veya 10. bölüm | **İcat Kalkanı & Turbo:** ilk kalp kaybını engeller ve combo çarpanını ×4 yapar. |
+| Tıkır, Çınar Sokağı’nın Robotu | 80 ⭐ veya 3. bölüm | **Tamir Modu:** 1 kalp geri getirir; kalpler doluysa bir kez koruyan kalkan takar. |
+| Defne & Pamuk, Büyüteçli Kaşifler | 220 ⭐ veya 6. bölüm | **Pamuk’un Patisi:** iki yanlış seçeneği birden eler. |
+| Kaptan Deniz, Boğaz’ın Minik Kaptanı | 420 ⭐ veya 8. bölüm | **Rüzgârlı Yelken:** hemen +5 puan verir ve bölüm boyunca combo çarpanını ×4 yapar. |
+| Bilge Baykuş, Gece Kütüphanecisi | 650 ⭐ veya 10. bölüm | **Baykuş Fısıltısı:** bir yanlışı eler ve aranan kelimeyi hece hece fısıldar. |
+
+Son dört kahraman "Çınar Sokağı Tayfası"dır; tüm karakterler, adlar ve çizimler bu uygulamaya özgündür.
+Rozetler sayfasında "Kahramanlarım" vitrini her kahramanın gücünün kaç kez kullanıldığını gösterir.
 
 ### Yıldız Atölyesi (`#/garaj`, `src/modules/StarWorkshop.tsx`, `src/data/shopItems.ts`)
 
@@ -241,7 +250,7 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   "Yazdır / PDF" yalnızca kağıdı basar (`@media print`).
 - **Günlük 3 Görev (ana sayfa):** görevler her gün tarihe göre seçilir (`src/data/dailyTasks.ts`). Üçü bitince
   Günlük Sürpriz Sandık açılır (+50 ⭐).
-- **Rozetler:** 32 rozet, 4 kategori (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim) ve renkli SVG
+- **Rozetler:** 52 rozet, 4 kategori (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim) ve renkli SVG
   madalyalar. Veri sürümü 5'tir; eski kayıtlar otomatik taşınır.
 
 ## Kahraman Yolculuğu (rütbeler)
@@ -252,7 +261,8 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   değiştirmek tüm kayıtlara anında uygulanır.
 - **Rozetler sayfası:** 5 istatistik kartı aynen durur. Altında rütbe kartı yer alır: SVG amblem ve sonraki rütbeye
   kalan yıldızı gösteren animasyonlu ilerleme çubuğu. Onun altında rütbe vitrini (kazanılanlar altın çerçeveli,
-  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 32 rozet bulunur.
+  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 52 rozet bulunur. 10 rütbe vardır: son üçü Altın Kalem Ustası (1700), Lale Bahçesi Bilgesi (2300) ve
+  Selçuklu Yıldızı (3000).
 - **Üst çubuk:** yıldız göstergesinin yanında rütbe etiketi görünür.
 - **Rütbe atlama:** konfeti, Web Audio fanfarı ve sesli "Tebrikler! Yeni Kahraman Rütbesi Kazandın!" penceresi açılır.
   Rozet bildirimi pencere kapanınca gösterilir. İlk açılış ve ilerlemeyi sıfırlama kutlanmaz.
@@ -280,6 +290,17 @@ npx cap open android
    Eklentiler kurulu değilse uygulama yine açılır: konuşma tanıma yerine "Okudum (büyüğüm dinledi)" yedeği gösterilir.
    Eklenti sürümünü kurulu Capacitor ana sürümüne uygun seçin.
 3. Fotoğraf: `<input capture="environment">` Android'de arka kamerayı doğrudan açar.
+
+## Seslendirme
+
+- **Cihaz sesi:** Türkçe sesler kaliteye göre sıralanır; doğal sesler (Edge "Emel/Ahmet Online (Natural)"), Apple
+  "Premium/Enhanced" sesleri ve Google Türkçe önce gelir. Ayarlar › Ses bölümünde her ses dinlenip seçilebilir.
+  Doğal seslerde perde değiştirilmez; uzun metinler cümle cümle okunur (Chrome'un uzun metni kesmesine karşı).
+- **Bulut sesi (isteğe bağlı):** Ayarlar'da açılır ve Gemini API anahtarı gerektirir. Metinler Gemini TTS ile sıcak
+  bir öğretmen sesiyle üretilir (Sulafat, Achernar, Leda, Aoede, Kore, Vindemiatrix, Achird, Puck) ve cihazda
+  IndexedDB'de saklanır. Aynı metin sonra internetsiz çalar. İnternet yoksa, anahtar hatalıysa ya da yanıt 7 sn'yi
+  geçerse cihaz sesine düşülür (`src/lib/cloudVoice.ts`). Okunan metinler Google'a gönderilir; veli bunu bilerek açmalıdır.
+- Ses Stüdyosu kayıtları her zaman önceliklidir.
 
 ## Tarayıcı uyumluluğu ve yedek ekranlar
 
