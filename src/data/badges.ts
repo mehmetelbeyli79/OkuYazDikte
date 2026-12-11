@@ -1,6 +1,7 @@
 import { LETTER_GROUPS, LETTER_ORDER } from './mebCurriculum';
 import { STORIES } from './storiesAndListening';
 import { HEROES, isHeroUnlocked } from './heroes';
+import { CATEGORIES as BILSEM_CATS, type Category as BilsemCat } from '../lib/bilsem';
 
 export interface ProgressCounters {
   tracing: number;
@@ -39,7 +40,23 @@ export interface ExtraProgress {
   friendsFound: string[];
   /** Lokumcu Dükkânı: seviye başına sonuç (0 = oynanmadı, 1 = bitti, 2 = ipucusuz bitti) */
   lokum: number[];
+  /** BİLSEM Hazırlık ilerlemesi */
+  bilsem: BilsemProgress;
 }
+
+export interface BilsemProgress {
+  /** tür → seviye başına en iyi yıldız (0 = geçilmedi) */
+  levels: Record<string, number[]>;
+  /** toplam doğru / cevaplanan soru */
+  correct: number;
+  answered: number;
+  exams: number;
+  /** en iyi deneme yüzdeleri */
+  bestMini: number;
+  bestBuyuk: number;
+}
+
+export const DEFAULT_BILSEM: BilsemProgress = { levels: {}, correct: 0, answered: 0, exams: 0, bestMini: 0, bestBuyuk: 0 };
 
 export const DEFAULT_EXTRA: ExtraProgress = {
   storiesDone: 0,
@@ -56,6 +73,7 @@ export const DEFAULT_EXTRA: ExtraProgress = {
   saklambac: [],
   friendsFound: [],
   lokum: [],
+  bilsem: DEFAULT_BILSEM,
 };
 
 export interface BadgeCtx {
@@ -68,13 +86,14 @@ export interface BadgeCtx {
   stages: Partial<Record<string, number[]>>;
 }
 
-export type BadgeCategory = 'genel' | 'okuma' | 'oyun' | 'kahraman';
+export type BadgeCategory = 'genel' | 'okuma' | 'oyun' | 'kahraman' | 'bilsem';
 
 export const BADGE_CATEGORIES: { id: BadgeCategory; title: string; emoji: string; colors: [string, string] }[] = [
   { id: 'genel', title: 'Genel Başarılar', emoji: '⭐', colors: ['#f59e0b', '#fde68a'] },
   { id: 'okuma', title: 'Okuma & Anlama', emoji: '📚', colors: ['#0ea5e9', '#bae6fd'] },
   { id: 'oyun', title: 'Oyun Ustası', emoji: '🎮', colors: ['#10b981', '#a7f3d0'] },
   { id: 'kahraman', title: 'Kahraman & Azim', emoji: '🦸', colors: ['#8b5cf6', '#ddd6fe'] },
+  { id: 'bilsem', title: 'BİLSEM Yolu', emoji: '🧠', colors: ['#4f46e5', '#c7d2fe'] },
 ];
 
 export interface BadgeDef {
@@ -96,6 +115,21 @@ const totalPowers = (c: BadgeCtx) => Object.values(c.extra.powerUses).reduce((a,
 const saklambacDone = (c: BadgeCtx) => c.extra.saklambac.filter((v) => v > 0).length;
 const lokumDone = (c: BadgeCtx) => c.extra.lokum.filter((v) => v > 0).length;
 const lokumClean = (c: BadgeCtx) => c.extra.lokum.filter((v) => v >= 2).length;
+const bLevel = (c: BadgeCtx, cat: BilsemCat, lv: number) => (c.extra.bilsem.levels[cat]?.[lv - 1] ?? 0) > 0;
+const bAll = (c: BadgeCtx, lv: number) => BILSEM_CATS.every((k) => bLevel(c, k.id, lv));
+const bPerfectSets = (c: BadgeCtx) => Object.values(c.extra.bilsem.levels).reduce((a, arr) => a + arr.filter((v) => v >= 3).length, 0);
+const BILSEM_MASTER: Record<BilsemCat, [string, string, string]> = {
+  oruntu: ['🕵️', 'Örüntü Dedektifi', 'Örüntü'],
+  matris: ['🔳', 'Matris Ustası', 'Matris'],
+  farkli: ['🦅', 'Keskin Göz', 'Farklı Olan'],
+  analoji: ['🔗', 'İlişki Kâşifi', 'Şekil İlişkisi'],
+  sayma: ['🔢', 'Sayı Avcısı', 'Sayı ve Sayma'],
+  kup: ['🧱', 'Küp Mimarı', 'Küp Sayma'],
+  ayna: ['🪞', 'Ayna Ustası', 'Ayna ve Simetri'],
+  dondurme: ['🌀', 'Döndürme Ustası', 'Döndürme'],
+  parca: ['🧩', 'Yapboz Ustası', 'Eksik Parça'],
+  hafiza: ['📸', 'Fotoğraf Hafızası', 'Görsel Hafıza'],
+};
 const saklambacPerfect = (c: BadgeCtx) => c.extra.saklambac.filter((v) => v >= 3).length;
 const maxStage = (c: BadgeCtx) =>
   Math.max(0, ...Object.values(c.stages).map((a) => (a ? a.reduce((m, v, i) => (v > 0 ? i + 1 : m), 0) : 0)));
@@ -194,5 +228,27 @@ export const BADGES: BadgeDef[] = [
   { id: 'lokum-20', category: 'oyun', emoji: '❓', title: 'Gizem Çözücü', description: 'Lokumcu Dükkânı’nda 20 seviye bitirdin; sırada gizemli kutular var!', earned: (c) => lokumDone(c) >= 20 },
   { id: 'lokum-30', category: 'oyun', emoji: '🏪', title: 'Usta Lokumcu', description: 'Lokumcu Dükkânı’nın 30 seviyesinin hepsini bitirdin.', earned: (c) => lokumDone(c) >= 30 },
   { id: 'lokum-ipucusuz', category: 'oyun', emoji: '🧠', title: 'Kendi Başıma', description: 'Lokumcu Dükkânı’nda 10 seviyeyi hiç ipucu almadan bitirdin.', earned: (c) => lokumClean(c) >= 10 },
+  // — BİLSEM Yolu —
+  { id: 'bilsem-ilk', category: 'bilsem', emoji: '💡', title: 'Meraklı Zihin', description: 'BİLSEM Hazırlık’ta ilk çalışma setini başarıyla bitirdin.', earned: (c) => Object.values(c.extra.bilsem.levels).some((a) => a.some((v) => v > 0)) },
+  { id: 'bilsem-50', category: 'bilsem', emoji: '🤔', title: 'Düşünen Kafa', description: 'BİLSEM sorularında 50 doğru cevap verdin.', earned: (c) => c.extra.bilsem.correct >= 50 },
+  { id: 'bilsem-200', category: 'bilsem', emoji: '✨', title: 'Parlak Fikir', description: 'BİLSEM sorularında 200 doğru cevap verdin.', earned: (c) => c.extra.bilsem.correct >= 200 },
+  { id: 'bilsem-500', category: 'bilsem', emoji: '🧠', title: 'Zekâ Küpü', description: 'BİLSEM sorularında 500 doğru cevap verdin.', earned: (c) => c.extra.bilsem.correct >= 500 },
+  { id: 'bilsem-cok-yonlu', category: 'bilsem', emoji: '🌈', title: 'Çok Yönlü', description: '10 soru türünün hepsinde Kolay seviyeyi geçtin.', earned: (c) => bAll(c, 1) },
+  { id: 'bilsem-yari-yol', category: 'bilsem', emoji: '🧗', title: 'Zirveye Yarı Yol', description: '10 soru türünün hepsinde Zor seviyeyi geçtin.', earned: (c) => bAll(c, 3) },
+  { id: 'bilsem-yildizi', category: 'bilsem', emoji: '🌟', title: 'BİLSEM Yıldızı', description: '10 soru türünün hepsinde Uzman seviyeyi geçtin!', earned: (c) => bAll(c, 5) },
+  { id: 'bilsem-kusursuz', category: 'bilsem', emoji: '💎', title: 'Kusursuz Set', description: '10 çalışma setini hiç yanlış yapmadan (3 yıldızla) bitirdin.', earned: (c) => bPerfectSets(c) >= 10 },
+  ...(Object.keys(BILSEM_MASTER) as BilsemCat[]).map((k): BadgeDef => ({
+    id: `bilsem-${k}`,
+    category: 'bilsem',
+    emoji: BILSEM_MASTER[k][0],
+    title: BILSEM_MASTER[k][1],
+    description: `${BILSEM_MASTER[k][2]} sorularında Uzman seviyeyi geçtin.`,
+    earned: (c) => bLevel(c, k, 5),
+  })),
+  { id: 'deneme-1', category: 'bilsem', emoji: '📝', title: 'İlk Deneme', description: 'İlk BİLSEM deneme sınavını tamamladın.', earned: (c) => c.extra.bilsem.exams >= 1 },
+  { id: 'deneme-5', category: 'bilsem', emoji: '🏃', title: 'Deneme Maratonu', description: '5 BİLSEM deneme sınavı tamamladın.', earned: (c) => c.extra.bilsem.exams >= 5 },
+  { id: 'deneme-mini-80', category: 'bilsem', emoji: '🎖️', title: 'Sınav Kahramanı', description: 'Mini Deneme’de %80 ve üzeri başarı gösterdin.', earned: (c) => c.extra.bilsem.bestMini >= 80 },
+  { id: 'deneme-buyuk-90', category: 'bilsem', emoji: '🥇', title: 'Altın Beyin', description: 'Büyük Deneme’de %90 ve üzeri başarı gösterdin.', earned: (c) => c.extra.bilsem.bestBuyuk >= 90 },
+  { id: 'deneme-tam', category: 'bilsem', emoji: '💯', title: 'Tam Puan', description: 'Bir BİLSEM denemesindeki bütün soruları doğru cevapladın!', earned: (c) => c.extra.bilsem.bestMini >= 100 || c.extra.bilsem.bestBuyuk >= 100 },
   { id: 'kahraman-takimi', category: 'kahraman', emoji: '🤝', title: 'Kahraman Takımı', description: 'Bütün kahramanların gücünü en az bir kez kullandın.', earned: (c) => ALL_HERO_IDS.every((h) => powers(c, h) >= 1) },
 ];

@@ -17,6 +17,7 @@ import { StarWorkshop } from './modules/StarWorkshop';
 import { ReadingCenter } from './modules/ReadingCenter';
 import { WeakWordBank } from './modules/WeakWordBank';
 import { PrintWorksheet } from './modules/PrintWorksheet';
+import { Bilsem } from './modules/Bilsem';
 
 export function App() {
   const route = useHashRoute();
@@ -57,6 +58,9 @@ export function App() {
       break;
     case 'studyo':
       screen = parentOk ? <VoiceStudio /> : <ParentGate onPass={() => setParentOk(true)} onCancel={() => navigate('home')} />;
+      break;
+    case 'bilsem':
+      screen = <Bilsem />;
       break;
     case 'rozetler':
       screen = <Badges />;

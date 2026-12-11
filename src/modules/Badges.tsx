@@ -8,6 +8,8 @@ import { HeroEmblem } from '../components/HeroEmblem';
 import { HERO_RANKS, rankProgress, rankRange } from '../data/heroRanks';
 import { HEROES, isHeroUnlocked, unlockText } from '../data/heroes';
 import { HeroAvatar } from '../components/HeroAvatar';
+import { CATEGORIES as BILSEM_CATS, LEVELS as BILSEM_LEVELS } from '../lib/bilsem';
+import { navigate } from '../hooks/useHashRoute';
 
 export function Badges() {
   const { progress } = useApp();
@@ -29,6 +31,7 @@ export function Badges() {
     { label: 'Sulanan bahçe', value: progress.extra.cesmeLevel, emoji: '⛲' },
     { label: 'Saklambaç sokağı', value: progress.extra.saklambac.filter((v) => v > 0).length, emoji: '🙈' },
     { label: 'Lokum kavanozu', value: progress.extra.lokum.filter((v) => v > 0).length, emoji: '🍬' },
+    { label: 'BİLSEM doğru', value: progress.extra.bilsem.correct, emoji: '🧠' },
     { label: 'Rozet', value: progress.badges.length, emoji: '🏅' },
   ];
 
@@ -48,6 +51,7 @@ export function Badges() {
         <RankCard stars={progress.stars} />
         <RankShowcase stars={progress.stars} />
         <HeroShowcase />
+        <BilsemReport />
 
         <h2 className="pt-2 text-2xl font-bold text-slate-700">
           🏅 Rozet Koleksiyonum <span className="text-lg text-slate-400">({BADGES.filter((b) => progress.badges.includes(b.id)).length} / {BADGES.length})</span>
@@ -221,6 +225,70 @@ function RankShowcase({ stars }: { stars: number }) {
           );
         })}
       </ol>
+    </section>
+  );
+}
+
+/** BİLSEM Karnem: türlere göre geçilen seviyeler, deneme sonuçları */
+function BilsemReport() {
+  const { progress } = useApp();
+  const b = progress.extra.bilsem;
+  const passed = BILSEM_CATS.reduce((a, c) => a + (b.levels[c.id] ?? []).filter((v) => v > 0).length, 0);
+  const total = BILSEM_CATS.length * BILSEM_LEVELS;
+  const accuracy = b.answered ? Math.round((b.correct / b.answered) * 100) : 0;
+  return (
+    <section aria-label="BİLSEM Karnem" data-bilsem-report className="overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-50 via-white to-violet-50 p-4 shadow-lg ring-4 ring-indigo-200 sm:p-6">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <h2 className="flex-1 text-2xl font-bold text-indigo-900">🧠 BİLSEM Karnem</h2>
+        <button onClick={() => navigate('bilsem')} className="rounded-full bg-indigo-600 px-4 py-2 font-bold text-white shadow-[0_4px_0_#3730a3] active:translate-y-0.5">
+          Çalışmaya git ▶
+        </button>
+      </div>
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[
+          ['🪜', 'Geçilen seviye', `${passed}/${total}`],
+          ['🎯', 'Doğruluk', b.answered ? `%${accuracy}` : '—'],
+          ['📝', 'Mini deneme', b.bestMini ? `%${b.bestMini}` : '—'],
+          ['🏆', 'Büyük deneme', b.bestBuyuk ? `%${b.bestBuyuk}` : '—'],
+        ].map(([e, l, v]) => (
+          <div key={l} className="rounded-2xl bg-white p-3 text-center shadow ring-1 ring-indigo-100">
+            <p className="text-2xl font-bold text-indigo-700">
+              {e} {v}
+            </p>
+            <p className="text-xs font-bold text-slate-500">{l}</p>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {BILSEM_CATS.map((c) => {
+          const lv = b.levels[c.id] ?? [];
+          return (
+            <div key={c.id} className="flex items-center gap-2 rounded-2xl bg-white/80 p-2 ring-1 ring-slate-100" data-bilsem-cat={c.id}>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xl" style={{ background: c.colors[1] }}>
+                {c.emoji}
+              </span>
+              <span className="w-32 shrink-0 font-bold" style={{ color: c.colors[0] }}>
+                {c.title}
+              </span>
+              <span className="flex flex-1 gap-1">
+                {Array.from({ length: BILSEM_LEVELS }, (_, i) => {
+                  const st = lv[i] ?? 0;
+                  return (
+                    <span
+                      key={i}
+                      title={`${i + 1}. seviye: ${st} yıldız`}
+                      className="grid h-7 flex-1 place-items-center rounded-lg text-[10px] font-bold text-white"
+                      style={{ background: st ? c.colors[0] : '#e2e8f0', opacity: st ? 0.55 + st * 0.15 : 1 }}
+                    >
+                      {st ? '★'.repeat(st) : ''}
+                    </span>
+                  );
+                })}
+              </span>
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }

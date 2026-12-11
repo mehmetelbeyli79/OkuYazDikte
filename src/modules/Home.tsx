@@ -69,6 +69,14 @@ const TILES: Tile[] = [
     colors: ["#2dd4bf", "#0f766e", "#134e4a"],
   },
   {
+    route: "bilsem",
+    emoji: "🧠",
+    title: "BİLSEM Hazırlık",
+    spoken:
+      "BİLSEM hazırlık. Şekillerle düşünme sorularını çöz, deneme sınavına gir.",
+    colors: ["#a78bfa", "#4f46e5", "#312e81"],
+  },
+  {
     route: "garaj",
     emoji: "🛠️",
     title: "Yıldız Atölyesi",

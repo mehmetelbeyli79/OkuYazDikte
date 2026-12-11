@@ -1,6 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { lettersUpTo } from '../data/mebCurriculum';
-import { BADGES, DEFAULT_EXTRA, type BadgeDef, type ExtraProgress, type ProgressCounters } from '../data/badges';
+import { BADGES, DEFAULT_BILSEM, DEFAULT_EXTRA, type BadgeDef, type BilsemProgress, type ExtraProgress, type ProgressCounters } from '../data/badges';
+import { practiceStars } from '../lib/bilsem';
+
+/** Kayıttaki BİLSEM ilerlemesini güvenli hâle getir (eski/bozuk kayıtlar için) */
+function sanitizeBilsem(b: Partial<BilsemProgress> | undefined): BilsemProgress {
+  const n = (v: unknown, max = 1e9) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+  const levels: Record<string, number[]> = {};
+  if (b?.levels && typeof b.levels === 'object')
+    for (const [k, arr] of Object.entries(b.levels)) if (Array.isArray(arr)) levels[k] = arr.slice(0, 5).map((v) => n(v, 3));
+  return { ...DEFAULT_BILSEM, levels, correct: n(b?.correct), answered: n(b?.answered), exams: n(b?.exams), bestMini: n(b?.bestMini, 100), bestBuyuk: n(b?.bestBuyuk, 100) };
+}
 import { DAILY_CHEST_STARS, dailyDone, pickDailyTasks, type DailyKind, type DailyState } from '../data/dailyTasks';
 import { HERO_RANKS, rankIndexFor, type HeroRank } from '../data/heroRanks';
 import { DEFAULT_HERO_ID } from '../data/heroes';
@@ -154,6 +164,7 @@ function load(): PersistedState {
       cesmeLevel: Math.max(0, Math.floor(Number(x?.cesmeLevel) || 0)),
       saklambac: Array.isArray(x?.saklambac) ? x.saklambac.map((v: unknown) => Math.max(0, Math.min(3, Number(v) || 0))) : [],
       friendsFound: Array.isArray(x?.friendsFound) ? x.friendsFound.filter((v: unknown) => typeof v === 'string') : [],
+      bilsem: sanitizeBilsem(x?.bilsem),
       lokum: Array.isArray(x?.lokum) ? x.lokum.map((v: unknown) => Math.max(0, Math.min(2, Number(v) || 0))) : [],
     };
     const d = parsed.progress?.daily;
@@ -272,6 +283,10 @@ interface AppContextValue {
   completeSaklambac: (level: number, stars: number, friends: string[]) => number;
   /** Lokumcu Dükkânı: seviye bitti; ilk bitiş +2 ⭐, ilk kez ipucusuz bitiş +1 ⭐ */
   completeLokum: (level: number, clean: boolean) => number;
+  /** BİLSEM çalışma seti bitti (8 soru): ilk geçiş +2 ⭐, ilk 3 yıldız +1 ⭐ */
+  completeBilsemPractice: (cat: string, level: number, correct: number, total: number) => number;
+  /** BİLSEM denemesi bitti: her 5 doğruya +1 ⭐; ilk kez %80+ olursa +3 ⭐ */
+  completeBilsemExam: (kind: 'mini' | 'buyuk', correct: number, total: number) => number;
   updateSettings: (patch: Partial<Settings>) => void;
   /** Etkinlik tamamlandı: yıldız ekler, sayaç artırır, seriyi ve rozetleri günceller */
   award: (stars: number, counter?: keyof ProgressCounters) => void;
@@ -532,6 +547,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return gain;
   }, []);
 
+  const completeBilsemPractice = useCallback((cat: string, level: number, correct: number, total: number) => {
+    const prev = stateRef.current.progress.extra.bilsem.levels[cat]?.[level - 1] ?? 0;
+    const stars = practiceStars(correct);
+    const gain = (prev === 0 && stars > 0 ? 2 : 0) + (stars === 3 && prev < 3 ? 1 : 0);
+    setState((s) => {
+      const b = s.progress.extra.bilsem;
+      const arr = [...(b.levels[cat] ?? [])];
+      while (arr.length < level) arr.push(0);
+      arr[level - 1] = Math.max(arr[level - 1], stars);
+      const p = touchStreak(s.progress);
+      const bilsem = { ...b, levels: { ...b.levels, [cat]: arr }, correct: b.correct + correct, answered: b.answered + total };
+      return { ...s, progress: withBadges({ ...p, stars: p.stars + gain, extra: { ...p.extra, bilsem } }, s.settings) };
+    });
+    return gain;
+  }, []);
+
+  const completeBilsemExam = useCallback((kind: 'mini' | 'buyuk', correct: number, total: number) => {
+    const pct = total ? Math.round((correct / total) * 100) : 0;
+    const b0 = stateRef.current.progress.extra.bilsem;
+    const best0 = kind === 'mini' ? b0.bestMini : b0.bestBuyuk;
+    const gain = Math.floor(correct / 5) + (pct >= 80 && best0 < 80 ? 3 : 0);
+    setState((s) => {
+      const b = s.progress.extra.bilsem;
+      const p = touchStreak(s.progress);
+      const bilsem = {
+        ...b,
+        correct: b.correct + correct,
+        answered: b.answered + total,
+        exams: b.exams + 1,
+        bestMini: kind === 'mini' ? Math.max(b.bestMini, pct) : b.bestMini,
+        bestBuyuk: kind === 'buyuk' ? Math.max(b.bestBuyuk, pct) : b.bestBuyuk,
+      };
+      return { ...s, progress: withBadges({ ...p, stars: p.stars + gain, extra: { ...p.extra, bilsem } }, s.settings) };
+    });
+    return gain;
+  }, []);
+
   const openDailyChest = useCallback(() => {
     const d = ensureDaily(stateRef.current.progress).daily;
     if (d.chestOpened || !dailyDone(d)) return false;
@@ -573,6 +625,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       completeCesme,
       completeSaklambac,
       completeLokum,
+      completeBilsemPractice,
+      completeBilsemExam,
       updateSettings,
       award,
       recordPractice,
@@ -588,7 +642,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rankUp,
       dismissRankUp: () => setRankUp(null),
     }),
-    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, completeCesme, completeSaklambac, completeLokum, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, rankUp],
+    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, completeCesme, completeSaklambac, completeLokum, completeBilsemPractice, completeBilsemExam, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, rankUp],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
