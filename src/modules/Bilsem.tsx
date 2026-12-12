@@ -41,6 +41,9 @@ const TIPS: Record<Category, string> = {
   dondurme: 'Şekli kafanda çevir. Ters çevrilmiş (aynadaki gibi) şekiller döndürmeyle elde edilmez.',
   parca: 'Desenin nasıl tekrar ettiğini bul, sonra boşluğun çevresindeki karelere bak.',
   hafiza: 'Resimlere bakarken adlarını içinden söyle; sırayla aklında tut.',
+  katlama: 'Katlama çizgisini ayna gibi düşün: her deliğin aynadaki eşi de açılır. İki kez katlanırsa delikler dört katına çıkar.',
+  gizli: 'Seçenekteki parçayı büyük şeklin üzerinde kafanda gezdir. Parçayı döndürmek yok!',
+  yol: 'Parmağınla çizgiyi takip et. Çizgiler kesiştiğinde yolunu şaşırma, düz devam et.',
 };
 
 type View =
@@ -109,7 +112,7 @@ function Hub({ onCat, onExam }: { onCat: (c: Category) => void; onExam: (k: Exam
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold tracking-widest text-white/80">1. SINIF · GENEL ZİHİNSEL YETENEK</p>
             <h2 className="text-3xl font-bold sm:text-4xl">BİLSEM’e Hazırım!</h2>
-            <p className="mt-1 text-white/90">10 soru türü · 5 zorluk seviyesi · her seferinde yeni sorular</p>
+            <p className="mt-1 text-white/90">{CATEGORIES.length} soru türü · 5 zorluk seviyesi · her seferinde yeni sorular</p>
             <div className="mt-3 h-4 overflow-hidden rounded-full bg-white/20 ring-1 ring-white/40" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={passed} aria-label="Geçilen seviye">
               <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-yellow-200 transition-[width] duration-700" style={{ width: `${Math.max(3, (passed / total) * 100)}%` }} />
             </div>
@@ -221,6 +224,18 @@ function Hub({ onCat, onExam }: { onCat: (c: Category) => void; onExam: (k: Exam
               Bu bölümdeki sorular bu soru türlerine benzeyen <b>özgün alıştırmalardır</b>; resmî sınav soruları değildir. Soru sayısı, süre ve takvim her yıl
               MEB’in yayımladığı <i>BİLSEM Öğrenci Tanılama ve Yerleştirme Kılavuzu</i>’nda duyurulur; güncel bilgiyi oradan ve okulunuzdan alın.
             </p>
+            <div className="rounded-2xl bg-amber-50 p-3 ring-2 ring-amber-200" data-bilsem-note>
+              <p className="font-bold text-amber-800">⚠️ “Çıkmış sorular” hakkında</p>
+              <p>
+                1. sınıf BİLSEM grup taraması tablette yapılır ve <b>MEB bu sınavın sorularını yayımlamaz</b>. MEB’in yayımladığı son soru kitapçıkları (2015)
+                2, 3 ve 4. sınıflar içindir; 1. sınıf kitapçığı hiç yayımlanmamıştır. İnternette “1. sınıf çıkmış sorular” diye paylaşılan ya da satılan
+                dosyalar resmî değildir; yayınevlerinin hazırladığı benzer sorulardır.
+              </p>
+              <p className="mt-1">
+                Resmî kaynak: MEB’in uygulama mağazalarındaki <b>“Örnek Tablet Soruları (Bilsem Demo)”</b> uygulaması. Sınav ekranını, sesli yönergeyi ve soru
+                biçimini gösterir; sınavdan önce çocuğunuzla bir kez denemeniz, sınav günü ekranın yabancı gelmemesini sağlar.
+              </p>
+            </div>
             <p>Öneri: Günde 1–2 çalışma seti yeterlidir. Çocuğu yarıştırmadan, keyifle ve kısa oturumlarla çalışın; yanlışlarda açıklamayı birlikte okuyun.</p>
           </div>
         )}

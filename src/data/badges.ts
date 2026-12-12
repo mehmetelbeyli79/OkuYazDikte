@@ -129,6 +129,9 @@ const BILSEM_MASTER: Record<BilsemCat, [string, string, string]> = {
   dondurme: ['🌀', 'Döndürme Ustası', 'Döndürme'],
   parca: ['🧩', 'Yapboz Ustası', 'Eksik Parça'],
   hafiza: ['📸', 'Fotoğraf Hafızası', 'Görsel Hafıza'],
+  katlama: ['🦢', 'Origami Ustası', 'Kâğıt Katlama'],
+  gizli: ['🕶️', 'Gizli Şekil Avcısı', 'Gizli Şekil'],
+  yol: ['🧭', 'Yol Bulucu', 'Yol Takibi'],
 };
 const saklambacPerfect = (c: BadgeCtx) => c.extra.saklambac.filter((v) => v >= 3).length;
 const maxStage = (c: BadgeCtx) =>
@@ -233,9 +236,9 @@ export const BADGES: BadgeDef[] = [
   { id: 'bilsem-50', category: 'bilsem', emoji: '🤔', title: 'Düşünen Kafa', description: 'BİLSEM sorularında 50 doğru cevap verdin.', earned: (c) => c.extra.bilsem.correct >= 50 },
   { id: 'bilsem-200', category: 'bilsem', emoji: '✨', title: 'Parlak Fikir', description: 'BİLSEM sorularında 200 doğru cevap verdin.', earned: (c) => c.extra.bilsem.correct >= 200 },
   { id: 'bilsem-500', category: 'bilsem', emoji: '🧠', title: 'Zekâ Küpü', description: 'BİLSEM sorularında 500 doğru cevap verdin.', earned: (c) => c.extra.bilsem.correct >= 500 },
-  { id: 'bilsem-cok-yonlu', category: 'bilsem', emoji: '🌈', title: 'Çok Yönlü', description: '10 soru türünün hepsinde Kolay seviyeyi geçtin.', earned: (c) => bAll(c, 1) },
-  { id: 'bilsem-yari-yol', category: 'bilsem', emoji: '🧗', title: 'Zirveye Yarı Yol', description: '10 soru türünün hepsinde Zor seviyeyi geçtin.', earned: (c) => bAll(c, 3) },
-  { id: 'bilsem-yildizi', category: 'bilsem', emoji: '🌟', title: 'BİLSEM Yıldızı', description: '10 soru türünün hepsinde Uzman seviyeyi geçtin!', earned: (c) => bAll(c, 5) },
+  { id: 'bilsem-cok-yonlu', category: 'bilsem', emoji: '🌈', title: 'Çok Yönlü', description: 'Bütün soru türlerinde Kolay seviyeyi geçtin.', earned: (c) => bAll(c, 1) },
+  { id: 'bilsem-yari-yol', category: 'bilsem', emoji: '🧗', title: 'Zirveye Yarı Yol', description: 'Bütün soru türlerinde Zor seviyeyi geçtin.', earned: (c) => bAll(c, 3) },
+  { id: 'bilsem-yildizi', category: 'bilsem', emoji: '🌟', title: 'BİLSEM Yıldızı', description: 'Bütün soru türlerinde Uzman seviyeyi geçtin!', earned: (c) => bAll(c, 5) },
   { id: 'bilsem-kusursuz', category: 'bilsem', emoji: '💎', title: 'Kusursuz Set', description: '10 çalışma setini hiç yanlış yapmadan (3 yıldızla) bitirdin.', earned: (c) => bPerfectSets(c) >= 10 },
   ...(Object.keys(BILSEM_MASTER) as BilsemCat[]).map((k): BadgeDef => ({
     id: `bilsem-${k}`,

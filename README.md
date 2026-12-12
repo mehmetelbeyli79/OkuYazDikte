@@ -39,7 +39,7 @@ OkuYaz/
    │  ├─ storiesAndListening.ts # Hikâyeler, dinleme metinleri, kelime merdivenleri (harf kilitli)
    │  ├─ dailyTasks.ts         # Günlük 3 görev havuzu ve tarih tohumlu seçim
    │  ├─ heroes.ts             # 8 kahraman ve güçleri
-   │  └─ badges.ts             # 102 rozet, 5 kategori
+   │  └─ badges.ts             # 105 rozet, 5 kategori
    ├─ lib/
    │  ├─ turkish.ts            # Heceleme, normalizasyon, Levenshtein, okuma değerlendirme
    │  ├─ speech.ts             # TTS + konuşma tanıma (Web Speech API / Capacitor yerel eklenti)
@@ -231,8 +231,8 @@ Ayarlar › Veli / Öğretmen Raporu'nda listelenir; doğru yapıldıkça listed
 
 ## BİLSEM Hazırlık (`#/bilsem`)
 1. sınıf BİLSEM grup tarama uygulamasına (tablet, sesli yönerge, şekilli sorular) benzeyen alıştırma alanı. Sorular özgündür ve
-`src/lib/bilsem.ts` içinde tohumlu üretilir: **10 soru türü × 5 seviye** (Kolay → Uzman), her açılışta yeni sorular; her soruda 4 seçenek
-ve tam olarak bir doğru cevap vardır (üretici 20.000 soruluk otomatik testle doğrulanır).
+`src/lib/bilsem.ts` içinde tohumlu üretilir: **13 soru türü × 5 seviye** (Kolay → Uzman), her açılışta yeni sorular; her soruda 4 seçenek
+ve tam olarak bir doğru cevap vardır (üretici 26.000 soruluk otomatik testle doğrulanır).
 
 | Tür | Ne ölçer? | Kolay → Uzman |
 | --- | --- | --- |
@@ -246,11 +246,16 @@ ve tam olarak bir doğru cevap vardır (üretici 20.000 soruluk otomatik testle 
 | 🔄 Döndürme | zihinde döndürme | çeyrek tur → ayna görüntülerinin arasında döndürülmüş şekil |
 | 🧩 Eksik Parça | parça-bütün | çizgili → satranç → tekrar eden motif |
 | 🧠 Görsel Hafıza | kısa süreli hafıza | 2 resim → "hangisini görmedin?" |
+| 📄 Kâğıt Katlama | uzamsal | bir kez katlama, 1 delik → iki kez katlama, 3 delik |
+| 🔎 Gizli Şekil | şekil-zemin ayrımı | renkle belirgin parça → döndürülmüş/aynadaki çeldiriciler |
+| 🧭 Yol Takibi | dikkat, görsel takip | 3 renkli çizgi → 5 gri, kesişen çizgi |
 
 - **Çalışma seti:** 8 soru, anında geri bildirim ve açıklama. 5+ doğru seviyeyi geçirir (ilk geçiş +2 ⭐, 8/8 ilk kez +1 ⭐).
-- **Deneme sınavı:** Mini (20 soru, 50 sn/soru) ve Büyük (40 soru, 60 sn/soru); gerçek sınav gibi geri bildirim sonda, kolaydan zora,
+- **Deneme sınavı:** Mini (26 soru, 50 sn/soru) ve Büyük (52 soru, 60 sn/soru); gerçek sınav gibi geri bildirim sonda, kolaydan zora,
   türlere göre başarı çubukları, "Yanlışlarımı incele". Her 5 doğru +1 ⭐, ilk kez %80+ olursa +3 ⭐.
-- **Rozetlerim:** "BİLSEM Karnem" bölümü ve 23 rozetlik "BİLSEM Yolu" kategorisi.
+- **Rozetlerim:** "BİLSEM Karnem" bölümü ve 26 rozetlik "BİLSEM Yolu" kategorisi.
+- "Çıkmış sorular" notu: MEB 1. sınıf grup tarama sorularını yayımlamaz (son yayımlanan 2015 kitapçıkları 2–4. sınıflar içindir).
+  Uygulama bu yüzden gerçek soru içermez; veliye MEB'in resmî "Örnek Tablet Soruları (Bilsem Demo)" uygulamasını önerir.
 - Bilgilendirme: Bu sorular resmî sınav soruları değildir; soru sayısı, süre ve takvim için MEB'in yıllık *BİLSEM Öğrenci Tanılama ve
   Yerleştirme Kılavuzu* esas alınmalıdır.
 
@@ -280,7 +285,7 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   "Yazdır / PDF" yalnızca kağıdı basar (`@media print`).
 - **Günlük 3 Görev (ana sayfa):** görevler her gün tarihe göre seçilir (`src/data/dailyTasks.ts`). Üçü bitince
   Günlük Sürpriz Sandık açılır (+50 ⭐).
-- **Rozetler:** 102 rozet, 5 kategori (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim, BİLSEM Yolu) ve renkli SVG
+- **Rozetler:** 105 rozet, 5 kategori (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim, BİLSEM Yolu) ve renkli SVG
   madalyalar. Veri sürümü 5'tir; eski kayıtlar otomatik taşınır.
 
 ## Kahraman Yolculuğu (rütbeler)
@@ -291,7 +296,7 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   değiştirmek tüm kayıtlara anında uygulanır.
 - **Rozetler sayfası:** 5 istatistik kartı aynen durur. Altında rütbe kartı yer alır: SVG amblem ve sonraki rütbeye
   kalan yıldızı gösteren animasyonlu ilerleme çubuğu. Onun altında rütbe vitrini (kazanılanlar altın çerçeveli,
-  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 102 rozet bulunur. 10 rütbe vardır: son üçü Altın Kalem Ustası (1700), Lale Bahçesi Bilgesi (2300) ve
+  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 105 rozet bulunur. 10 rütbe vardır: son üçü Altın Kalem Ustası (1700), Lale Bahçesi Bilgesi (2300) ve
   Selçuklu Yıldızı (3000).
 - **Üst çubuk:** yıldız göstergesinin yanında rütbe etiketi görünür.
 - **Rütbe atlama:** konfeti, Web Audio fanfarı ve sesli "Tebrikler! Yeni Kahraman Rütbesi Kazandın!" penceresi açılır.

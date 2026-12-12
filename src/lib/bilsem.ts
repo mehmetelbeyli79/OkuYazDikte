@@ -37,9 +37,12 @@ export type Stem =
   | { k: 'mirror'; grid: Cell; axis: 'dikey' | 'yatay' }
   | { k: 'rotate'; grid: Cell }
   | { k: 'hole'; grid: Cell; hx: number; hy: number; hs: number }
-  | { k: 'memory'; cells: Cell[]; seconds: number };
+  | { k: 'memory'; cells: Cell[]; seconds: number }
+  | { k: 'fold'; before: Cell; after: Cell; mode: 'dikey' | 'yatay' | 'iki' }
+  | { k: 'big'; grid: Cell }
+  | { k: 'lines'; n: number; paths: number[][]; colored: boolean; ask: number; ends: string[] };
 
-export type Category = 'oruntu' | 'matris' | 'farkli' | 'analoji' | 'sayma' | 'kup' | 'ayna' | 'dondurme' | 'parca' | 'hafiza';
+export type Category = 'oruntu' | 'matris' | 'farkli' | 'analoji' | 'sayma' | 'kup' | 'ayna' | 'dondurme' | 'parca' | 'hafiza' | 'katlama' | 'gizli' | 'yol';
 
 export interface Question {
   cat: Category;
@@ -79,6 +82,9 @@ export const CATEGORIES: { id: Category; title: string; emoji: string; desc: str
   { id: 'dondurme', title: 'Döndürme', emoji: '🔄', desc: 'Döndürülen şekli tanı.', colors: ['#16a34a', '#dcfce7'] },
   { id: 'parca', title: 'Eksik Parça', emoji: '🧩', desc: 'Desendeki boşluğa hangi parça gelir?', colors: ['#ca8a04', '#fef9c3'] },
   { id: 'hafiza', title: 'Görsel Hafıza', emoji: '🧠', desc: 'İyi bak, aklında tut!', colors: ['#c026d3', '#fae8ff'] },
+  { id: 'katlama', title: 'Kâğıt Katlama', emoji: '📄', desc: 'Katla, del, aç: nasıl görünür?', colors: ['#e11d48', '#ffe4e6'] },
+  { id: 'gizli', title: 'Gizli Şekil', emoji: '🔎', desc: 'Büyük şeklin içinde saklananı bul.', colors: ['#4d7c0f', '#ecfccb'] },
+  { id: 'yol', title: 'Yol Takibi', emoji: '🧭', desc: 'Çizgiyi takip et, nereye varır?', colors: ['#0369a1', '#e0f2fe'] },
 ];
 
 export const LEVEL_NAMES = ['Kolay', 'Orta', 'Zor', 'Çok Zor', 'Uzman'];
@@ -691,8 +697,174 @@ function hafiza(r: Rng, level: number): Question {
   );
 }
 
+// ================================================================ 11. KÂĞIT KATLAMA
+/** Izgara değerleri: 8 = kâğıt, 7 = delik, -3 = katlanıp arkaya giden kısım (soluk) */
+function katlama(r: Rng, level: number): Question {
+  const size = level === 5 ? 6 : 4;
+  const h = size / 2;
+  const mode: 'dikey' | 'yatay' | 'iki' = level === 1 ? 'dikey' : level <= 3 ? pick(r, ['dikey', 'yatay'] as const) : 'iki';
+  const nHoles = [1, 2, 3, 2, 3][level - 1];
+  const inRegion = (x: number, y: number) => (mode !== 'yatay' ? x >= h : true) && (mode !== 'dikey' ? y >= h : true);
+  const region: number[] = [];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (inRegion(x, y)) region.push(y * size + x);
+  const holes = distinct(r, region, nHoles);
+  const paper = (set: Set<number>): G => ({ w: size, h: size, cells: Array.from({ length: size * size }, (_, i) => (set.has(i) ? 7 : 8)) });
+  const spread = (vert: boolean, hor: boolean, mirror = true) => {
+    const out = new Set<number>();
+    for (const i of holes) {
+      const x = i % size;
+      const y = Math.floor(i / size);
+      const xs = vert ? [x, mirror ? size - 1 - x : x - h] : [x];
+      const ys = hor ? [y, mirror ? size - 1 - y : y - h] : [y];
+      for (const a of xs) for (const b of ys) out.add(b * size + a);
+    }
+    return out;
+  };
+  const V = mode !== 'yatay';
+  const H = mode !== 'dikey';
+  const correct = paper(spread(V, H));
+  const after: G = { w: size, h: size, cells: Array.from({ length: size * size }, (_, i) => (!inRegion(i % size, Math.floor(i / size)) ? -3 : holes.includes(i) ? 7 : 8)) };
+  const cands = [
+    paper(new Set(holes)), // açmayı unutmak
+    paper(spread(V, H, false)), // ayna yerine kaydırma
+    mode === 'iki' ? paper(spread(true, false)) : paper(spread(!V, !H)), // yanlış eksen / tek açma
+    mode === 'iki' ? paper(spread(false, true)) : paper(new Set([...spread(V, H)].slice(1))),
+  ].map(gridCell);
+  const oneOff = (): Cell => {
+    const s = spread(V, H);
+    const i = int(r, 0, size * size - 1);
+    if (s.has(i)) s.delete(i);
+    else s.add(i);
+    return gridCell(paper(s));
+  };
+  const what = mode === 'dikey' ? 'Kâğıdı soldan sağa doğru ortadan katladık' : mode === 'yatay' ? 'Kâğıdı yukarıdan aşağıya doğru ortadan katladık' : 'Kâğıdı önce soldan sağa, sonra yukarıdan aşağıya iki kez katladık';
+  return finish(
+    r,
+    {
+      cat: 'katlama',
+      level,
+      prompt: `${what} ve delik açtık. Kâğıdı açınca nasıl görünür?`,
+      stem: { k: 'fold', before: gridCell(paper(new Set())), after: gridCell(after), mode },
+      explain: 'Katlı kâğıtta açılan her delik, kâğıt açılınca katlama çizgisinin öbür yanında aynadaki gibi bir delik daha olur.',
+    },
+    gridCell(correct),
+    cands,
+    oneOff,
+  );
+}
+
+// ================================================================ 12. GİZLİ ŞEKİL
+function gizli(r: Rng, level: number): Question {
+  const [W, k, extra] = [
+    [4, 3, 2],
+    [4, 3, 4],
+    [5, 4, 5],
+    [5, 5, 6],
+    [6, 5, 9],
+  ][level - 1];
+  const color = int(r, 0, 5);
+  for (;;) {
+    const target = norm(randomPoly(r, k));
+    const tw = Math.max(...target.map((q) => q[0])) + 1;
+    const th = Math.max(...target.map((q) => q[1])) + 1;
+    if (tw > W || th > W) continue;
+    const ox = int(r, 0, W - tw);
+    const oy = int(r, 0, W - th);
+    const filled = new Set(target.map(([x, y]) => (y + oy) * W + (x + ox)));
+    const targetCells = new Set(filled);
+    // yanına bitişik fazladan kareler: şekil büyük bir lekenin içinde saklanır
+    for (let t = 0; filled.size < k + extra && t < 200; t++) {
+      const i = pick(r, [...filled]);
+      const x = (i % W) + pick(r, [-1, 0, 1]);
+      const y = Math.floor(i / W) + pick(r, [-1, 0, 1]);
+      if (x >= 0 && y >= 0 && x < W && y < W) filled.add(y * W + x);
+    }
+    const fits = (p: Poly) => {
+      const n = norm(p);
+      for (let dy = 0; dy < W; dy++)
+        for (let dx = 0; dx < W; dx++)
+          if (n.every(([x, y]) => x + dx < W && y + dy < W && filled.has((y + dy) * W + (x + dx)))) return true;
+      return false;
+    };
+    const wrong: Poly[] = [];
+    const seen = new Set([polyKey(target)]);
+    const tryAdd = (p: Poly) => {
+      const key = polyKey(p);
+      if (!seen.has(key) && !fits(p)) {
+        seen.add(key);
+        wrong.push(p);
+      }
+    };
+    // zor seviyelerde: hedefin döndürülmüş ya da aynadaki hâli (döndürmeden aranmalı)
+    if (level >= 4) for (const p of shuffle(r, [...rotations(target).slice(1), ...rotations(mirrorX(target))])) if (wrong.length < 2) tryAdd(p);
+    // küçük parçalarda (3 kare) sığmayan farklı şekil az olur: bir kare büyüğünü de kullan
+    for (let t = 0; wrong.length < 3 && t < 400; t++) tryAdd(randomPoly(r, k + (k <= 3 && r() < 0.5 ? 1 : 0)));
+    if (wrong.length < 3) continue;
+    const big: G = {
+      w: W,
+      h: W,
+      cells: Array.from({ length: W * W }, (_, i) => (!filled.has(i) ? -1 : level === 1 && targetCells.has(i) ? color : level === 1 ? (color + 3) % 6 : color)),
+    };
+    return finish(
+      r,
+      {
+        cat: 'gizli',
+        level,
+        prompt: 'Hangi parça büyük şeklin içinde saklı? Parçayı döndürmeden ara.',
+        stem: { k: 'big', grid: gridCell(big) },
+        explain: 'Parçayı büyük şeklin üzerinde kafanda gezdir. Bütün kareleri tam oturan parça doğru cevaptır.',
+      },
+      polyCell(target, color),
+      wrong.map((p) => polyCell(p, color)),
+      () => polyCell(wrong[0], color),
+    );
+  }
+}
+
+// ================================================================ 13. YOL TAKİBİ
+function yol(r: Rng, level: number): Question {
+  const n = [3, 4, 4, 4, 5][level - 1];
+  const way = [1, 1, 2, 2, 3][level - 1];
+  const spread = [0.8, 1.2, 1.4, 1.8, 2][level - 1];
+  let perm: number[];
+  do perm = shuffle(r, Array.from({ length: n }, (_, i) => i));
+  while (perm.filter((p, i) => p === i).length > 1);
+  const asks = perm.map((_, i) => i).filter((i) => perm[i] !== i);
+  const ask = pick(r, asks);
+  // ara noktalar başlangıç–bitiş arasına yakın; aynı sütunda çizgiler en az 0.45 aralıkla geçsin (üst üste binmesin)
+  let paths: number[][] = [];
+  for (let tries = 0; tries < 300; tries++) {
+    paths = perm.map((end, i) => [
+      i,
+      ...Array.from({ length: way }, (_, j) => {
+        const t = (j + 1) / (way + 1);
+        const y = i + (end - i) * t + (r() - 0.5) * spread;
+        return Math.round(Math.min(n - 1, Math.max(0, y)) * 10) / 10;
+      }),
+      end,
+    ]);
+    const ok = Array.from({ length: way }, (_, j) => paths.map((p) => p[j + 1]).sort((a, b) => a - b)).every((col) => col.every((v, k) => k === 0 || v - col[k - 1] >= 0.45));
+    if (ok) break;
+  }
+  const ends = distinct(r, EMOJI, n);
+  const em = (e: string): Cell => ({ t: 'emoji', e });
+  return finish(
+    r,
+    {
+      cat: 'yol',
+      level,
+      prompt: 'Yıldızlı noktadan başlayan çizgiyi takip et. Hangi resme ulaşır?',
+      stem: { k: 'lines', n, paths, colored: level <= 2, ask, ends },
+      explain: 'Parmağını yıldızlı noktaya koy ve çizgiden hiç ayırmadan sona kadar git. Kesişen yerlerde düz devam et.',
+    },
+    em(ends[perm[ask]]),
+    shuffle(r, ends.filter((_, i) => i !== perm[ask])).map(em),
+    () => em(pick(r, EMOJI)),
+  );
+}
+
 // ---------------------------------------------------------------- dışa açık
-const GEN: Record<Category, (r: Rng, level: number) => Question> = { oruntu, matris, farkli, analoji, sayma, kup, ayna, dondurme, parca, hafiza };
+const GEN: Record<Category, (r: Rng, level: number) => Question> = { oruntu, matris, farkli, analoji, sayma, kup, ayna, dondurme, parca, hafiza, katlama, gizli, yol };
 
 export function makeQuestion(cat: Category, level: number, r: Rng): Question {
   return GEN[cat](r, Math.min(LEVELS, Math.max(1, level)));
@@ -709,8 +881,8 @@ export const practiceStars = (correct: number) => (correct >= 8 ? 3 : correct >=
 
 export type ExamKind = 'mini' | 'buyuk';
 export const EXAMS: Record<ExamKind, { title: string; count: number; perCat: number; levels: number[]; seconds: number; desc: string }> = {
-  mini: { title: 'Mini Deneme', count: 20, perCat: 2, levels: [1, 3], seconds: 50, desc: '20 soru · her türden 2 soru · kolay ve orta' },
-  buyuk: { title: 'Büyük Deneme', count: 40, perCat: 4, levels: [1, 2, 3, 5], seconds: 60, desc: '40 soru · her türden 4 soru · kolaydan uzmana' },
+  mini: { title: 'Mini Deneme', count: 26, perCat: 2, levels: [1, 3], seconds: 50, desc: '26 soru · her türden 2 soru · kolay ve orta' },
+  buyuk: { title: 'Büyük Deneme', count: 52, perCat: 4, levels: [1, 2, 3, 5], seconds: 60, desc: '52 soru · her türden 4 soru · kolaydan uzmana' },
 };
 /** Deneme: her türden eşit sayıda soru, kolaydan zora sıralı (gerçek sınav gibi) */
 export function examSet(kind: ExamKind, seed = Date.now()): Question[] {

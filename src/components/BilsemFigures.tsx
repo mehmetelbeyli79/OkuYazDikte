@@ -84,7 +84,7 @@ function FigSvg({ fig }: { fig: Fig }) {
 }
 
 /** Kare ızgara (ayna, döndürme, eksik parça) */
-function GridSvg({ w, h, cells, hole }: { w: number; h: number; cells: number[]; hole?: { x: number; y: number; s: number } }) {
+function GridSvg({ w, h, cells, hole, fold }: { w: number; h: number; cells: number[]; hole?: { x: number; y: number; s: number }; fold?: 'dikey' | 'yatay' | 'iki' }) {
   const u = 100 / Math.max(w, h);
   const ox = (100 - w * u) / 2;
   const oy = (100 - h * u) / 2;
@@ -94,6 +94,15 @@ function GridSvg({ w, h, cells, hole }: { w: number; h: number; cells: number[];
         const x = ox + (i % w) * u;
         const y = oy + Math.floor(i / w) * u;
         if (v === -2) return null;
+        if (v === -3)
+          return <rect key={i} x={x + 0.8} y={y + 0.8} width={u - 1.6} height={u - 1.6} rx={u * 0.1} fill="none" stroke="#cbd5e1" strokeWidth="1.2" strokeDasharray="3 2" />;
+        if (v === 7 || v === 8)
+          return (
+            <g key={i}>
+              <rect x={x} y={y} width={u} height={u} fill="#fffbeb" stroke="#fde68a" strokeWidth="0.8" />
+              {v === 7 && <circle cx={x + u / 2} cy={y + u / 2} r={u * 0.28} fill="#334155" stroke="#0f172a" strokeWidth="1" />}
+            </g>
+          );
         return (
           <rect
             key={i}
@@ -108,6 +117,8 @@ function GridSvg({ w, h, cells, hole }: { w: number; h: number; cells: number[];
           />
         );
       })}
+      {fold && fold !== 'yatay' && <line x1="50" y1={oy - 2} x2="50" y2={100 - oy + 2} stroke="#e11d48" strokeWidth="1.6" strokeDasharray="4 3" />}
+      {fold && fold !== 'dikey' && <line x1={ox - 2} y1="50" x2={100 - ox + 2} y2="50" stroke="#e11d48" strokeWidth="1.6" strokeDasharray="4 3" />}
       {hole && (
         <g>
           <rect
@@ -163,9 +174,9 @@ function CubesSvg({ h }: { h: number[][] }) {
   );
 }
 
-export function CellView({ cell, hole }: { cell: Cell; hole?: { x: number; y: number; s: number } }) {
+export function CellView({ cell, hole, fold }: { cell: Cell; hole?: { x: number; y: number; s: number }; fold?: 'dikey' | 'yatay' | 'iki' }) {
   if (cell.t === 'fig') return <FigSvg fig={cell.fig} />;
-  if (cell.t === 'grid') return <GridSvg w={cell.w} h={cell.h} cells={cell.cells} hole={hole} />;
+  if (cell.t === 'grid') return <GridSvg w={cell.w} h={cell.h} cells={cell.cells} hole={hole} fold={fold} />;
   if (cell.t === 'emoji')
     return (
       <span className="grid h-full w-full place-items-center text-[clamp(2rem,9vw,3.6rem)] leading-none" aria-hidden>
@@ -283,6 +294,41 @@ export function StemView({ stem, hideMemory = false }: { stem: Stem; hideMemory?
           </div>
         </div>
       );
+    case 'fold':
+      return (
+        <div className="flex flex-wrap items-center justify-center gap-2" data-stem="fold">
+          <div className="text-center">
+            <Box size="lg">
+              <CellView cell={stem.before} fold={stem.mode} />
+            </Box>
+            <span className="text-sm font-bold text-rose-600">
+              {stem.mode === 'dikey' ? '1. Soldan sağa katla ➜' : stem.mode === 'yatay' ? '1. Yukarıdan aşağı katla ⬇' : '1. Sağa, sonra aşağı katla'}
+            </span>
+          </div>
+          <span className="text-3xl text-slate-400">➜</span>
+          <div className="text-center">
+            <Box size="lg">
+              <CellView cell={stem.after} />
+            </Box>
+            <span className="text-sm font-bold text-slate-600">2. Delik aç</span>
+          </div>
+          <span className="text-3xl text-slate-400">➜</span>
+          <div className="text-center">
+            <Box size="md" q />
+            <span className="text-sm font-bold text-indigo-600">3. Aç</span>
+          </div>
+        </div>
+      );
+    case 'big':
+      return (
+        <div className="mx-auto w-52 sm:w-64" data-stem="big">
+          <div className="aspect-square rounded-3xl bg-white p-2 shadow ring-2 ring-lime-300">
+            <CellView cell={stem.grid} />
+          </div>
+        </div>
+      );
+    case 'lines':
+      return <LinesSvg stem={stem} />;
     case 'memory':
       return (
         <div className="flex flex-wrap items-center justify-center gap-3" data-stem="memory">
@@ -294,4 +340,48 @@ export function StemView({ stem, hideMemory = false }: { stem: Stem; hideMemory?
         </div>
       );
   }
+}
+
+const LINE_COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#a855f7', '#f97316'];
+/** Yol Takibi: soldaki noktalardan sağdaki resimlere uzanan, kesişen çizgiler */
+function LinesSvg({ stem }: { stem: Extract<Stem, { k: 'lines' }> }) {
+  const W = 320;
+  const gap = 56;
+  const H = stem.n * gap;
+  const x0 = 34;
+  const x1 = W - 44;
+  const yOf = (slot: number) => gap / 2 + slot * gap;
+  const d = (ys: number[]) => {
+    const step = (x1 - x0) / (ys.length - 1);
+    let out = `M ${x0} ${yOf(ys[0])}`;
+    for (let i = 1; i < ys.length; i++) {
+      const xa = x0 + step * (i - 1);
+      const xb = x0 + step * i;
+      out += ` C ${xa + step / 2} ${yOf(ys[i - 1])} ${xb - step / 2} ${yOf(ys[i])} ${xb} ${yOf(ys[i])}`;
+    }
+    return out;
+  };
+  return (
+    <div className="mx-auto w-full max-w-lg rounded-3xl bg-white p-2 shadow-inner ring-2 ring-sky-200" data-stem="lines">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" aria-hidden>
+        {stem.paths.map((ys, i) => (
+          <path key={i} d={d(ys)} fill="none" stroke={stem.colored ? LINE_COLORS[i % LINE_COLORS.length] : '#64748b'} strokeWidth="5" strokeLinecap="round" opacity="0.9" />
+        ))}
+        {stem.paths.map((_, i) =>
+          i === stem.ask ? (
+            <text key={i} x={x0 - 18} y={yOf(i) + 9} fontSize="26">
+              ⭐
+            </text>
+          ) : (
+            <circle key={i} cx={x0 - 6} cy={yOf(i)} r="9" fill={stem.colored ? LINE_COLORS[i % LINE_COLORS.length] : '#94a3b8'} />
+          ),
+        )}
+        {stem.ends.map((e, i) => (
+          <text key={i} x={x1 + 6} y={yOf(i) + 11} fontSize="30">
+            {e}
+          </text>
+        ))}
+      </svg>
+    </div>
+  );
 }
