@@ -77,6 +77,13 @@ const TILES: Tile[] = [
     colors: ["#a78bfa", "#4f46e5", "#312e81"],
   },
   {
+    route: "satranc",
+    emoji: "♟️",
+    title: "Satranç Okulu",
+    spoken: "Satranç okulu. Satrancı sıfırdan öğren: taşlar nasıl gider, şah ve mat.",
+    colors: ["#2dd4bf", "#0f766e", "#134e4a"],
+  },
+  {
     route: "garaj",
     emoji: "🛠️",
     title: "Yıldız Atölyesi",

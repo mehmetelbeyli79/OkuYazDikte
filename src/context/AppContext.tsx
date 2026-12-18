@@ -165,6 +165,9 @@ function load(): PersistedState {
       saklambac: Array.isArray(x?.saklambac) ? x.saklambac.map((v: unknown) => Math.max(0, Math.min(3, Number(v) || 0))) : [],
       friendsFound: Array.isArray(x?.friendsFound) ? x.friendsFound.filter((v: unknown) => typeof v === 'string') : [],
       bilsem: sanitizeBilsem(x?.bilsem),
+      chess: Object.fromEntries(Object.entries(x?.chess && typeof x.chess === 'object' ? x.chess : {}).map(([k, v]) => [k, Math.max(0, Math.min(3, Number(v) || 0))])),
+      simit: Array.isArray(x?.simit) ? x.simit.map((v: unknown) => Math.max(0, Math.min(3, Number(v) || 0))) : [],
+      kilim: Array.isArray(x?.kilim) ? x.kilim.map((v: unknown) => Math.max(0, Math.min(2, Number(v) || 0))) : [],
       lokum: Array.isArray(x?.lokum) ? x.lokum.map((v: unknown) => Math.max(0, Math.min(2, Number(v) || 0))) : [],
     };
     const d = parsed.progress?.daily;
@@ -287,6 +290,12 @@ interface AppContextValue {
   completeBilsemPractice: (cat: string, level: number, correct: number, total: number) => number;
   /** BİLSEM denemesi bitti: her 5 doğruya +1 ⭐; ilk kez %80+ olursa +3 ⭐ */
   completeBilsemExam: (kind: 'mini' | 'buyuk', correct: number, total: number) => number;
+  /** Satranç dersi bitti (1–3 yıldız): ilk bitiş +3 ⭐, ilk 3 yıldız +2 ⭐ */
+  completeChessLesson: (id: string, stars: number) => number;
+  /** Simit Arabası seviyesi (1–3 yıldız): ilk bitiş +2 ⭐, ilk 3 yıldız +1 ⭐ */
+  completeSimit: (level: number, stars: number) => number;
+  /** Kilim Atölyesi seviyesi: ilk bitiş +2 ⭐, ilk ipucusuz bitiş +1 ⭐ */
+  completeKilim: (level: number, clean: boolean) => number;
   updateSettings: (patch: Partial<Settings>) => void;
   /** Etkinlik tamamlandı: yıldız ekler, sayaç artırır, seriyi ve rozetleri günceller */
   award: (stars: number, counter?: keyof ProgressCounters) => void;
@@ -584,6 +593,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return gain;
   }, []);
 
+  const completeChessLesson = useCallback((id: string, stars: number) => {
+    const prev = stateRef.current.progress.extra.chess[id] ?? 0;
+    const gain = (prev === 0 ? 3 : 0) + (stars >= 3 && prev < 3 ? 2 : 0);
+    setState((s) => {
+      const x = s.progress.extra;
+      const p = touchStreak(s.progress);
+      return { ...s, progress: withBadges({ ...p, stars: p.stars + gain, extra: { ...p.extra, chess: { ...x.chess, [id]: Math.max(x.chess[id] ?? 0, stars) } } }, s.settings) };
+    });
+    return gain;
+  }, []);
+
+  /** Seviye dizisi tutan oyunlar için ortak kayıt: ilk bitiş +2, en yüksek sonuca ilk ulaşma +1 */
+  const levelResult = useCallback((key: 'simit' | 'kilim', level: number, result: number, top: number) => {
+    const prev = stateRef.current.progress.extra[key][level - 1] ?? 0;
+    const gain = (prev === 0 ? 2 : 0) + (result >= top && prev < top ? 1 : 0);
+    setState((s) => {
+      const arr = [...s.progress.extra[key]];
+      while (arr.length < level) arr.push(0);
+      arr[level - 1] = Math.max(arr[level - 1], result);
+      const p = touchStreak(s.progress);
+      return { ...s, progress: withBadges({ ...p, stars: p.stars + gain, extra: { ...p.extra, [key]: arr } }, s.settings) };
+    });
+    return gain;
+  }, []);
+  const completeSimit = useCallback((level: number, stars: number) => levelResult('simit', level, stars, 3), [levelResult]);
+  const completeKilim = useCallback((level: number, clean: boolean) => levelResult('kilim', level, clean ? 2 : 1, 2), [levelResult]);
+
   const openDailyChest = useCallback(() => {
     const d = ensureDaily(stateRef.current.progress).daily;
     if (d.chestOpened || !dailyDone(d)) return false;
@@ -627,6 +663,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       completeLokum,
       completeBilsemPractice,
       completeBilsemExam,
+      completeChessLesson,
+      completeSimit,
+      completeKilim,
       updateSettings,
       award,
       recordPractice,
@@ -642,7 +681,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rankUp,
       dismissRankUp: () => setRankUp(null),
     }),
-    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, completeCesme, completeSaklambac, completeLokum, completeBilsemPractice, completeBilsemExam, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, rankUp],
+    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, completeCesme, completeSaklambac, completeLokum, completeBilsemPractice, completeBilsemExam, completeChessLesson, completeSimit, completeKilim, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, rankUp],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

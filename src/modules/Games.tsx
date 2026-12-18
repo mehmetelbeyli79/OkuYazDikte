@@ -22,12 +22,14 @@ import { KelimeAvi } from './games/KelimeAvi';
 import { IkizKelime } from './games/IkizKelime';
 import { CesmeYolu } from './games/CesmeYolu';
 import { LokumcuDukkani } from './games/LokumcuDukkani';
+import { SimitArabasi } from './games/SimitArabasi';
+import { KilimAtolyesi } from './games/KilimAtolyesi';
 import { Saklambac } from './games/Saklambac';
 import { pick, shuffle, syllabify, trLower } from '../lib/turkish';
 import { availableWords } from '../lib/wordEngine';
 import type { WordItem } from '../data/mebCurriculum';
 
-type Game = GameId | 'bul' | 'hece' | 'cesme' | 'saklambac' | 'lokum';
+type Game = GameId | 'bul' | 'hece' | 'cesme' | 'saklambac' | 'lokum' | 'simit' | 'kilim';
 const INSTRUCTION = 'Oyun Merkezine hoş geldin! Kahramanını seç, sonra bir oyun seç. Her oyunda on bölümlük bir macera haritası var. Bölümleri geçtikçe yıldız kazanırsın.';
 
 interface GameCard {
@@ -58,6 +60,8 @@ const GAMES: GameCard[] = [
   { id: 'cesme', title: 'Çeşme Yolu', emoji: '⛲', desc: 'Rahatla! Kanalları çevir, bahçeyi sula.', bg: 'from-emerald-400 to-sky-500', minSyl: 0, speech: 'Çeşme Yolu. Kelime yok, süre yok. Taş kanalları döndür, çeşmenin suyunu bahçeye ulaştır.' },
   { id: 'saklambac', title: 'Çınar Sokağı Saklambaç', emoji: '🙈', desc: 'Kapıların ardındaki tayfayı bul!', bg: 'from-orange-400 to-amber-500', minSyl: 0, speech: 'Çınar Sokağı Saklambaç. Tayfa kapıların arkasına saklandı. İki kapı aç, aynı arkadaşları bul.' },
   { id: 'lokum', title: 'Lokumcu Dükkânı', emoji: '🍬', desc: 'Lokumları çeşit çeşit kavanozlara diz!', bg: 'from-pink-400 to-rose-500', minSyl: 0, speech: 'Lokumcu Dükkânı. Karışan lokumları kavanozlara diz. Her kavanozda tek çeşit lokum olsun.' },
+  { id: 'simit', title: 'Simit Arabası', emoji: '🥯', desc: 'Araçları kaydır, simit arabasına yol aç!', bg: 'from-red-500 to-orange-500', minSyl: 0, speech: 'Simit Arabası. Araçları kaydırarak kırmızı simit arabasını sokaktan çıkar.' },
+  { id: 'kilim', title: 'Kilim Atölyesi', emoji: '🧶', desc: 'Yumakları iple birleştir, kilimi doku!', bg: 'from-rose-600 to-amber-600', minSyl: 0, speech: 'Kilim Atölyesi. Aynı renkteki yumakları iple birleştir, kilimde boş yer kalmasın.' },
   { id: 'bul', title: 'Dinle ve Bul', emoji: '👂', desc: 'Duyduğun kelimeye dokun.', bg: 'from-teal-400 to-emerald-500', minSyl: 1, speech: 'Dinle ve Bul. Duyduğun kelimeye dokun.' },
   { id: 'hece', title: 'Heceleri Birleştir', emoji: '🧱', desc: 'Heceleri dizip kelimeyi kur.', bg: 'from-amber-400 to-yellow-500', minSyl: 2, speech: 'Heceleri Birleştir. Heceleri sırayla dizerek kelimeyi kur.' },
 ];
@@ -108,6 +112,10 @@ export function Games() {
           <Saklambac onExit={exit} />
         ) : game === 'lokum' ? (
           <LokumcuDukkani onExit={exit} />
+        ) : game === 'simit' ? (
+          <SimitArabasi onExit={exit} />
+        ) : game === 'kilim' ? (
+          <KilimAtolyesi onExit={exit} />
         ) : game === 'bul' || game === 'hece' ? (
           <>
             <button onClick={exit} className="btn-secondary !px-3 !py-2 !text-base">
@@ -143,6 +151,14 @@ export function Games() {
                       <span className="absolute inset-x-2 top-2 flex justify-between text-xs font-bold">
                         <span className="rounded-full bg-white/90 px-2 py-0.5 text-orange-700">🏠 {progress.extra.saklambac.filter((v) => v > 0).length}/20</span>
                         <span className="rounded-full bg-white/90 px-2 py-0.5 text-sky-700">😌 Rahatla</span>
+                      </span>
+                    )}
+                    {(g.id === 'simit' || g.id === 'kilim') && (
+                      <span className="absolute inset-x-2 top-2 flex justify-between text-xs font-bold">
+                        <span className="rounded-full bg-white/90 px-2 py-0.5 text-rose-800">
+                          {g.id === 'simit' ? '🏁' : '🟥'} {progress.extra[g.id].filter((v) => v > 0).length}/30
+                        </span>
+                        <span className="rounded-full bg-white/90 px-2 py-0.5 text-sky-700">🧩 Bulmaca</span>
                       </span>
                     )}
                     {g.id === 'lokum' && (

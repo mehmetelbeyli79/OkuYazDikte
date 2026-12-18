@@ -39,7 +39,9 @@ OkuYaz/
    │  ├─ storiesAndListening.ts # Hikâyeler, dinleme metinleri, kelime merdivenleri (harf kilitli)
    │  ├─ dailyTasks.ts         # Günlük 3 görev havuzu ve tarih tohumlu seçim
    │  ├─ heroes.ts             # 8 kahraman ve güçleri
-   │  └─ badges.ts             # 105 rozet, 5 kategori
+   │  ├─ badges.ts             # 125 rozet, 6 kategori
+   │  ├─ chessLessons.ts       # Satranç Okulu: 10 ders, 47 alıştırma
+   │  └─ simitLevels.ts        # Simit Arabası'nın 30 sokağı (en az hamle sayısıyla)
    ├─ lib/
    │  ├─ turkish.ts            # Heceleme, normalizasyon, Levenshtein, okuma değerlendirme
    │  ├─ speech.ts             # TTS + konuşma tanıma (Web Speech API / Capacitor yerel eklenti)
@@ -48,6 +50,8 @@ OkuYaz/
    │  ├─ traceEval.ts          # Harf yazma değerlendirmesi (karalama, isabet, bütünlük, yön)
    │  ├─ audioStore.ts         # Ses kayıtları (IndexedDB) + paket dışa/içe aktarma
    │  ├─ geminiTts.ts          # İsteğe bağlı: Gemini TTS ile harf sesi üretme (deneysel)
+   │  ├─ chess.ts              # Basit satranç kuralları (hamle, şah, mat; rok ve geçerken alma yok)
+   │  ├─ simitPuzzle.ts, kilimPuzzle.ts # Simit Arabası çözücüsü, Kilim Atölyesi seviye üretici
    │  ├─ celebrate.ts, colors.ts
    ├─ context/AppContext.tsx   # Ayarlar, yıldız, rozet, günlük seri (localStorage)
    ├─ hooks/                   # Hash yönlendirme, PWA yükleme, sesli yönerge
@@ -69,6 +73,7 @@ OkuYaz/
       ├─ WeakWordBank.tsx      # Hata Kumbarası (#/kumbara)
       ├─ PrintWorksheet.tsx    # A4 çalışma kağıdı (#/yazdir)
       ├─ VoiceStudio.tsx       # Ses Stüdyosu: öğretmen/veli harf sesi kaydı
+      ├─ ChessSchool.tsx       # Satranç Okulu (#/satranc)
       ├─ Badges.tsx, Settings.tsx
 ```
 
@@ -180,6 +185,8 @@ Ortak kurallar (`src/modules/games/shared.tsx`):
 | ⛲ **Çeşme Yolu** (rahatlatıcı) | Kelimesiz, süresiz, cansız bulmaca. Taş kanallar döndürülür; çeşmenin suyu bütün bahçeye ulaşınca laleler açar. 30 bahçe (3×3 → 7×7), bölüm başına 3 ipucu, isteğe bağlı sakin müzik, yeni bahçe başına +2 ⭐. Mantık: `src/lib/pipePuzzle.ts` (tohumlu, her seviye çözülebilir). |
 | 🙈 **Çınar Sokağı Saklambaç** (rahatlatıcı) | Kelimesiz hafıza oyunu. Tayfa (8 özgün kahraman) ve mahalle oyuncakları evlerin kapılarının ardına saklanır; iki kapı açılır, aynıları eşleşir. 20 sokak (3 → 12 çift); ilk 15 sokakta "ebe sayarken" kapılar kısa süre açık kalır. Hamle sayısına göre 1–3 yıldız; yeni sokak +2 ⭐, ilk 3 yıldız +1 ⭐. Mantık: `src/lib/memoryGame.ts`. |
 | 🍬 **Lokumcu Dükkânı** (bulmaca) | Kelimesiz renk ayırma bulmacası. Karışan lokumlar kavanozlara çeşit çeşit dizilir; lokum yalnızca boş kavanoza ya da aynı çeşidin üstüne gider. 30 seviye (3 → 10 çeşit, her zaman 2 boş kavanoz); 21. seviyeden sonra alttaki lokumlar "?" gizemli kutuda başlar. Sınırsız geri alma, seviye başına 3 ipucu (çözücüden gelir). Yeni seviye +2 ⭐, ipucusuz bitirince +1 ⭐. Mantık: `src/lib/lokumPuzzle.ts` (tohumlu, çözücü ile her seviye çözülebilir). |
+| 🥯 **Simit Arabası** (bulmaca) | Kelimesiz kayan araç bulmacası. 6×6 sokakta araçlar yalnızca kendi yönlerinde kaydırılır; simit arabası sağdaki çıkıştan çıkarılır. 30 sokak (en az 2 → 21 hamle). Sınırsız geri alma, sokak başına 3 ipucu (çözücüden gelir), en az hamleye göre 1–3 yıldız. Yeni sokak +2 ⭐, ilk 3 yıldız +1 ⭐. Mantık: `src/lib/simitPuzzle.ts` (BFS çözücü, her sokağın en az hamlesi doğrulanmış). |
+| 🧶 **Kilim Atölyesi** (bulmaca) | Kelimesiz ip bağlama bulmacası. Aynı renkteki iki yumak parmakla çizilen iple birleştirilir; iplikler kesişmez ve bütün kilim dolmalıdır. 30 kilim (4×4, 3 renk → 8×8, 8 renk). Kilim başına 3 ipucu; yeni kilim +2 ⭐, ipucusuz bitirince +1 ⭐. Mantık: `src/lib/kilimPuzzle.ts` (tohumlu, her kilimin çözümü vardır). |
 | 👂 Dinle ve Bul · 🧱 Heceleri Birleştir | Önceki oyunlar, değişmeden duruyor. |
 
 ### Macera haritası (`src/modules/games/GameStageWrapper.tsx`)
@@ -259,6 +266,23 @@ ve tam olarak bir doğru cevap vardır (üretici 26.000 soruluk otomatik testle 
 - Bilgilendirme: Bu sorular resmî sınav soruları değildir; soru sayısı, süre ve takvim için MEB'in yıllık *BİLSEM Öğrenci Tanılama ve
   Yerleştirme Kılavuzu* esas alınmalıdır.
 
+## Satranç Okulu (`#/satranc`)
+1. sınıf ve ilkokul öğrencilerine satrancı sıfırdan öğreten 10 ders. Her ders sesli anlatım, hamleleri gösteren kısa bir canlandırma
+ve 4–6 alıştırmadan oluşur; bir ders bitince sonraki açılır.
+
+| Ders | Öğrettiği |
+| --- | --- |
+| Satranç Tahtası | 64 kare, açık/koyu kareler, köşeler |
+| Kale · Fil · Vezir · Şah · At · Piyon | Taşın nasıl gittiği: gidebileceği kareleri bul, yıldız topla, rakip taşı al |
+| Taşları Diz | Başlangıç dizilişi |
+| Şah Çekmek | Şah çekme ve şahtan kaçma |
+| Mat! | Tek hamlede mat |
+
+- Alıştırma türleri: gidebileceği kareler, kare bulma, yıldız toplama (en az hamle BFS ile hesaplanır), taş alma, şah çekme,
+  şahtan kaçma, mat ve soru. Hamle kuralları `src/lib/chess.ts` içindedir; rok ve geçerken alma öğretilmez, piyon son sırada vezir olur.
+- 47 alıştırmanın hepsi motorla denetlendi (doğru cevap var ve tek, başlangıçta şah çekilmiş değil vb.).
+- İlk bitiriş +3 ⭐, ilk 3 yıldız +2 ⭐. "Satranç Okulu" rozet kategorisinde her taş için bir rozet ve Satranç Mezunu / Satranç Ustası var (13 rozet).
+
 ## Oku, Dinle, Anla atölyesi (`#/hikaye`)
 
 Bütün içerik `src/data/storiesAndListening.ts` dosyasındadır ve `npm run validate` ile denetlenir: her başlık,
@@ -285,8 +309,8 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   "Yazdır / PDF" yalnızca kağıdı basar (`@media print`).
 - **Günlük 3 Görev (ana sayfa):** görevler her gün tarihe göre seçilir (`src/data/dailyTasks.ts`). Üçü bitince
   Günlük Sürpriz Sandık açılır (+50 ⭐).
-- **Rozetler:** 105 rozet, 5 kategori (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim, BİLSEM Yolu) ve renkli SVG
-  madalyalar. Veri sürümü 5'tir; eski kayıtlar otomatik taşınır.
+- **Rozetler:** 125 rozet, 6 kategori (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim, BİLSEM Yolu, Satranç Okulu) ve renkli SVG
+  madalyalar. Veri sürümü 6'dır; eski kayıtlar otomatik taşınır.
 
 ## Kahraman Yolculuğu (rütbeler)
 
@@ -296,7 +320,7 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   değiştirmek tüm kayıtlara anında uygulanır.
 - **Rozetler sayfası:** 5 istatistik kartı aynen durur. Altında rütbe kartı yer alır: SVG amblem ve sonraki rütbeye
   kalan yıldızı gösteren animasyonlu ilerleme çubuğu. Onun altında rütbe vitrini (kazanılanlar altın çerçeveli,
-  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 105 rozet bulunur. 10 rütbe vardır: son üçü Altın Kalem Ustası (1700), Lale Bahçesi Bilgesi (2300) ve
+  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 125 rozet bulunur. 10 rütbe vardır: son üçü Altın Kalem Ustası (1700), Lale Bahçesi Bilgesi (2300) ve
   Selçuklu Yıldızı (3000).
 - **Üst çubuk:** yıldız göstergesinin yanında rütbe etiketi görünür.
 - **Rütbe atlama:** konfeti, Web Audio fanfarı ve sesli "Tebrikler! Yeni Kahraman Rütbesi Kazandın!" penceresi açılır.

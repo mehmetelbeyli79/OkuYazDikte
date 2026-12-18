@@ -42,6 +42,12 @@ export interface ExtraProgress {
   lokum: number[];
   /** BİLSEM Hazırlık ilerlemesi */
   bilsem: BilsemProgress;
+  /** Satranç Okulu: ders → en iyi yıldız (1–3) */
+  chess: Record<string, number>;
+  /** Simit Arabası: seviye başına en iyi yıldız (0 = oynanmadı) */
+  simit: number[];
+  /** Kilim Atölyesi: seviye başına sonuç (1 = bitti, 2 = ipucusuz) */
+  kilim: number[];
 }
 
 export interface BilsemProgress {
@@ -74,6 +80,9 @@ export const DEFAULT_EXTRA: ExtraProgress = {
   friendsFound: [],
   lokum: [],
   bilsem: DEFAULT_BILSEM,
+  chess: {},
+  simit: [],
+  kilim: [],
 };
 
 export interface BadgeCtx {
@@ -86,7 +95,7 @@ export interface BadgeCtx {
   stages: Partial<Record<string, number[]>>;
 }
 
-export type BadgeCategory = 'genel' | 'okuma' | 'oyun' | 'kahraman' | 'bilsem';
+export type BadgeCategory = 'genel' | 'okuma' | 'oyun' | 'kahraman' | 'bilsem' | 'satranc';
 
 export const BADGE_CATEGORIES: { id: BadgeCategory; title: string; emoji: string; colors: [string, string] }[] = [
   { id: 'genel', title: 'Genel Başarılar', emoji: '⭐', colors: ['#f59e0b', '#fde68a'] },
@@ -94,6 +103,7 @@ export const BADGE_CATEGORIES: { id: BadgeCategory; title: string; emoji: string
   { id: 'oyun', title: 'Oyun Ustası', emoji: '🎮', colors: ['#10b981', '#a7f3d0'] },
   { id: 'kahraman', title: 'Kahraman & Azim', emoji: '🦸', colors: ['#8b5cf6', '#ddd6fe'] },
   { id: 'bilsem', title: 'BİLSEM Yolu', emoji: '🧠', colors: ['#4f46e5', '#c7d2fe'] },
+  { id: 'satranc', title: 'Satranç Okulu', emoji: '♟️', colors: ['#0f766e', '#99f6e4'] },
 ];
 
 export interface BadgeDef {
@@ -133,6 +143,12 @@ const BILSEM_MASTER: Record<BilsemCat, [string, string, string]> = {
   gizli: ['🕶️', 'Gizli Şekil Avcısı', 'Gizli Şekil'],
   yol: ['🧭', 'Yol Bulucu', 'Yol Takibi'],
 };
+const chessDone = (c: BadgeCtx, id: string) => (c.extra.chess[id] ?? 0) > 0;
+const PIECE_LESSONS = ['kale', 'fil', 'vezir', 'sah', 'at', 'piyon'];
+const ALL_CHESS = ['tahta', ...PIECE_LESSONS, 'dizilis', 'sahcek', 'mat'];
+const simitDone = (c: BadgeCtx) => c.extra.simit.filter((v) => v > 0).length;
+const simitPerfect = (c: BadgeCtx) => c.extra.simit.filter((v) => v >= 3).length;
+const kilimDone = (c: BadgeCtx) => c.extra.kilim.filter((v) => v > 0).length;
 const saklambacPerfect = (c: BadgeCtx) => c.extra.saklambac.filter((v) => v >= 3).length;
 const maxStage = (c: BadgeCtx) =>
   Math.max(0, ...Object.values(c.stages).map((a) => (a ? a.reduce((m, v, i) => (v > 0 ? i + 1 : m), 0) : 0)));
@@ -253,5 +269,27 @@ export const BADGES: BadgeDef[] = [
   { id: 'deneme-mini-80', category: 'bilsem', emoji: '🎖️', title: 'Sınav Kahramanı', description: 'Mini Deneme’de %80 ve üzeri başarı gösterdin.', earned: (c) => c.extra.bilsem.bestMini >= 80 },
   { id: 'deneme-buyuk-90', category: 'bilsem', emoji: '🥇', title: 'Altın Beyin', description: 'Büyük Deneme’de %90 ve üzeri başarı gösterdin.', earned: (c) => c.extra.bilsem.bestBuyuk >= 90 },
   { id: 'deneme-tam', category: 'bilsem', emoji: '💯', title: 'Tam Puan', description: 'Bir BİLSEM denemesindeki bütün soruları doğru cevapladın!', earned: (c) => c.extra.bilsem.bestMini >= 100 || c.extra.bilsem.bestBuyuk >= 100 },
+  // — Satranç Okulu —
+  { id: 'satranc-tahta', category: 'satranc', emoji: '🏁', title: 'Tahta Kâşifi', description: 'Satranç tahtasını tanıdın: 64 kare, sağ el beyaz!', earned: (c) => chessDone(c, 'tahta') },
+  { id: 'satranc-kale', category: 'satranc', emoji: '🏰', title: 'Kale Ustası', description: 'Kalenin dümdüz gittiğini öğrendin.', earned: (c) => chessDone(c, 'kale') },
+  { id: 'satranc-fil', category: 'satranc', emoji: '🐘', title: 'Fil Ustası', description: 'Filin çapraz gittiğini öğrendin.', earned: (c) => chessDone(c, 'fil') },
+  { id: 'satranc-vezir', category: 'satranc', emoji: '👑', title: 'Vezir Ustası', description: 'En güçlü taş vezirin hamlelerini öğrendin.', earned: (c) => chessDone(c, 'vezir') },
+  { id: 'satranc-sah', category: 'satranc', emoji: '🤴', title: 'Şahın Muhafızı', description: 'Şahın birer kare gittiğini ve kendini tehlikeye atamadığını öğrendin.', earned: (c) => chessDone(c, 'sah') },
+  { id: 'satranc-at', category: 'satranc', emoji: '🐴', title: 'At Terbiyecisi', description: 'Atın L çizerek zıpladığını öğrendin.', earned: (c) => chessDone(c, 'at') },
+  { id: 'satranc-piyon', category: 'satranc', emoji: '♟️', title: 'Cesur Piyon', description: 'Piyonun düz gidip çapraz aldığını öğrendin.', earned: (c) => chessDone(c, 'piyon') },
+  { id: 'satranc-taslar', category: 'satranc', emoji: '🎒', title: 'Bütün Taşları Tanıyorum', description: 'Altı taşın hamlelerinin hepsini öğrendin.', earned: (c) => PIECE_LESSONS.every((id) => chessDone(c, id)) },
+  { id: 'satranc-dizilis', category: 'satranc', emoji: '🧩', title: 'Tahtayı Kuran', description: 'Taşları başlangıç yerlerine dizmeyi öğrendin.', earned: (c) => chessDone(c, 'dizilis') },
+  { id: 'satranc-sahcek', category: 'satranc', emoji: '⚠️', title: 'Şah!', description: 'Şah çekmeyi ve şahını kurtarmayı öğrendin.', earned: (c) => chessDone(c, 'sahcek') },
+  { id: 'satranc-mat', category: 'satranc', emoji: '🏆', title: 'İlk Matım', description: 'Tek hamlede mat etmeyi başardın!', earned: (c) => chessDone(c, 'mat') },
+  { id: 'satranc-mezun', category: 'satranc', emoji: '🎓', title: 'Satranç Okulu Mezunu', description: 'Satranç Okulu’nun bütün derslerini bitirdin.', earned: (c) => ALL_CHESS.every((id) => chessDone(c, id)) },
+  { id: 'satranc-usta', category: 'satranc', emoji: '🌟', title: 'Küçük Büyükusta', description: 'Bütün satranç derslerini 3 yıldızla bitirdin.', earned: (c) => ALL_CHESS.every((id) => (c.extra.chess[id] ?? 0) >= 3) },
+  // — Simit Arabası & Kilim Atölyesi —
+  { id: 'simit-1', category: 'oyun', emoji: '🥯', title: 'Simitçi Çırağı', description: 'Simit Arabası’nın ilk sokağından çıktın.', earned: (c) => simitDone(c) >= 1 },
+  { id: 'simit-15', category: 'oyun', emoji: '🚦', title: 'Trafik Ustası', description: 'Simit Arabası’nda 15 sokaktan çıktın.', earned: (c) => simitDone(c) >= 15 },
+  { id: 'simit-30', category: 'oyun', emoji: '🏙️', title: 'İstanbul Simitçisi', description: 'Simit Arabası’nın 30 sokağının hepsinden çıktın.', earned: (c) => simitDone(c) >= 30 },
+  { id: 'simit-en-kisa', category: 'oyun', emoji: '📐', title: 'En Kısa Yol', description: 'Simit Arabası’nda 10 sokağı en az hamleyle (3 yıldız) bitirdin.', earned: (c) => simitPerfect(c) >= 10 },
+  { id: 'kilim-1', category: 'oyun', emoji: '🧶', title: 'İplik Çırağı', description: 'Kilim Atölyesi’nde ilk kilimini dokudun.', earned: (c) => kilimDone(c) >= 1 },
+  { id: 'kilim-15', category: 'oyun', emoji: '🪡', title: 'Dokuma Kalfası', description: 'Kilim Atölyesi’nde 15 kilim dokudun.', earned: (c) => kilimDone(c) >= 15 },
+  { id: 'kilim-30', category: 'oyun', emoji: '🟥', title: 'Usta Kilimci', description: 'Kilim Atölyesi’nin 30 kiliminin hepsini dokudun.', earned: (c) => kilimDone(c) >= 30 },
   { id: 'kahraman-takimi', category: 'kahraman', emoji: '🤝', title: 'Kahraman Takımı', description: 'Bütün kahramanların gücünü en az bir kez kullandın.', earned: (c) => ALL_HERO_IDS.every((h) => powers(c, h) >= 1) },
 ];

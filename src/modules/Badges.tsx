@@ -32,6 +32,9 @@ export function Badges() {
     { label: 'Saklambaç sokağı', value: progress.extra.saklambac.filter((v) => v > 0).length, emoji: '🙈' },
     { label: 'Lokum kavanozu', value: progress.extra.lokum.filter((v) => v > 0).length, emoji: '🍬' },
     { label: 'BİLSEM doğru', value: progress.extra.bilsem.correct, emoji: '🧠' },
+    { label: 'Satranç dersi', value: Object.values(progress.extra.chess).filter((v) => v > 0).length, emoji: '♟️' },
+    { label: 'Simit sokağı', value: progress.extra.simit.filter((v) => v > 0).length, emoji: '🥯' },
+    { label: 'Kilim', value: progress.extra.kilim.filter((v) => v > 0).length, emoji: '🧶' },
     { label: 'Rozet', value: progress.badges.length, emoji: '🏅' },
   ];
 

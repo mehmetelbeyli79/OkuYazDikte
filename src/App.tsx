@@ -18,6 +18,7 @@ import { ReadingCenter } from './modules/ReadingCenter';
 import { WeakWordBank } from './modules/WeakWordBank';
 import { PrintWorksheet } from './modules/PrintWorksheet';
 import { Bilsem } from './modules/Bilsem';
+import { ChessSchool } from './modules/ChessSchool';
 
 export function App() {
   const route = useHashRoute();
@@ -58,6 +59,9 @@ export function App() {
       break;
     case 'studyo':
       screen = parentOk ? <VoiceStudio /> : <ParentGate onPass={() => setParentOk(true)} onCancel={() => navigate('home')} />;
+      break;
+    case 'satranc':
+      screen = <ChessSchool />;
       break;
     case 'bilsem':
       screen = <Bilsem />;
