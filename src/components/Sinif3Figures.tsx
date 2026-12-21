@@ -108,6 +108,8 @@ export function S3CellView({ cell }: { cell: S3Cell }) {
           <span style={{ fontSize: `clamp(0.65rem, ${Math.round(160 / Math.max(...cell.v.split(/\s+/).map((w) => w.length)))}cqw, ${/[a-zçğıöşü]{2}/.test(cell.v) ? 1.4 : 1.9}rem)` }}>{cell.v}</span>
         </span>
       );
+    case 'svg':
+      return <svg viewBox={`0 0 ${cell.w} ${cell.h}`} className="h-full w-full" aria-hidden dangerouslySetInnerHTML={{ __html: cell.svg }} />;
     case 'yan':
       return (
         <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden>
@@ -324,6 +326,18 @@ export function S3StemView({ stem }: { stem: S3Stem }) {
             <S3CellView cell={stem.cell} />
           </Box>
         </div>
+      );
+    case 'svg':
+      // geniş çizimler satırı doldurur, dik çizimler ekranı kaplamaz
+      return (
+        <svg
+          viewBox={`0 0 ${stem.w} ${stem.h}`}
+          className="mx-auto block h-auto w-full"
+          style={{ maxWidth: `${Math.min(34, (stem.w / stem.h) * 18)}rem` }}
+          data-stem="svg"
+          aria-hidden
+          dangerouslySetInnerHTML={{ __html: stem.svg }}
+        />
       );
     case 'ciz':
       return (

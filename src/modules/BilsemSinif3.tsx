@@ -3,12 +3,13 @@ import { ArrowLeft, ArrowRight, ChevronDown, RotateCcw, Volume2 } from 'lucide-r
 import { useEffect, useRef, useState } from 'react';
 import { S3CellView, S3StemView } from '../components/Sinif3Figures';
 import { useApp } from '../context/AppContext';
+import { S12_LIST, s12Exams } from '../data/sinif12/index';
 import { S3_LETTERS, S3_LIST, S3_TOPICS, describeCell, s3Exams, type S3Exam, type S3Question } from '../lib/sinif3';
 import { sfx } from '../lib/sfx';
 import { speak, stopSpeaking } from '../lib/speech';
 
 /**
- * 3. SINIF DENEMELERİ — 5 deneme × 50 soru.
+ * SINIF DENEMELERİ — 1. ve 2. sınıf (5 deneme, 94 soru) ile 3. sınıf (5 deneme × 50 soru); ekranlar ortaktır.
  * Sınav: cevaplar sonda görülür, sorular arasında gezilebilir. Öğrenerek çöz: her sorudan sonra açıklama.
  * Yarım kalan deneme kaydedilir; süre sınırı yoktur.
  */
@@ -16,18 +17,37 @@ import { speak, stopSpeaking } from '../lib/speech';
 type Mode = 'sinav' | 'ogren';
 type View = { k: 'list' } | { k: 'solve'; exam: S3Exam; mode: Mode; picks: number[] } | { k: 'result'; exam: S3Exam; mode: Mode; picks: number[] };
 
+const SETS = {
+  s12: {
+    title: '🖍️ 1. ve 2. Sınıf Denemeleri',
+    kisa: '1. ve 2. Sınıf',
+    intro: '5 deneme, toplam 94 soru. Hoparlöre basınca soru okunur. Süre yok; istediğin yerde bırakıp sonra devam edebilirsin.',
+    list: S12_LIST,
+    exams: s12Exams,
+  },
+  s3: {
+    title: '🎒 3. Sınıf Denemeleri',
+    kisa: '3. Sınıf',
+    intro: '5 karışık deneme, her birinde 50 soru. Süre yok; istediğin yerde bırakıp sonra devam edebilirsin.',
+    list: S3_LIST,
+    exams: s3Exams,
+  },
+};
+export type S3Set = keyof typeof SETS;
+
 const COLORS = ['from-sky-500 to-indigo-600', 'from-emerald-500 to-teal-700', 'from-amber-500 to-orange-600', 'from-fuchsia-500 to-purple-700', 'from-rose-500 to-pink-700'];
 /** Sesli okumada simge kalmasın */
 const say = (q: S3Question) => void speak(q.prompt.replace(/×/g, ' çarpı ').replace(/−/g, ' eksi ').replace(/°/g, ' derece'));
 
-export function BilsemSinif3({ onBack }: { onBack: () => void }) {
+export function BilsemSinif3({ set, onBack }: { set: S3Set; onBack: () => void }) {
+  const grup = SETS[set];
   const { progress, saveS3Draft } = useApp();
   const [view, setView] = useState<View>({ k: 'list' });
   const s3 = progress.extra.bilsem.s3;
 
   /** Yarım kalmışsa kaldığı yerden, değilse baştan açar */
   const open = (id: string, mode: Mode) => {
-    const exam = s3Exams().find((e) => e.id === id)!;
+    const exam = grup.exams().find((e) => e.id === id)!;
     const d = s3.drafts[`${id}:${mode}`] ?? [];
     sfx.click();
     setView({ k: 'solve', exam, mode, picks: exam.qs.map((q, i) => (d[i] >= 0 && d[i] < q.options.length ? d[i] : -1)) });
@@ -48,22 +68,22 @@ export function BilsemSinif3({ onBack }: { onBack: () => void }) {
         }}
       />
     );
-  if (view.k === 'result') return <Result exam={view.exam} mode={view.mode} picks={view.picks} onList={() => setView({ k: 'list' })} onAgain={() => open(view.exam.id, view.mode)} />;
+  if (view.k === 'result') return <Result kisa={grup.kisa} exam={view.exam} mode={view.mode} picks={view.picks} onList={() => setView({ k: 'list' })} onAgain={() => open(view.exam.id, view.mode)} />;
 
   const answeredIn = (id: string, mode: Mode) => (s3.drafts[`${id}:${mode}`] ?? []).filter((p) => p >= 0).length;
   return (
-    <div className="space-y-4" data-s3-list>
+    <div className="space-y-4" data-s3-list={set}>
       <div className="flex flex-wrap items-center gap-3">
         <button onClick={onBack} className="btn-secondary !px-3 !py-2 !text-base">
           <ArrowLeft size={20} /> BİLSEM
         </button>
-        <h2 className="text-2xl font-bold text-indigo-900">🎒 3. Sınıf Denemeleri</h2>
+        <h2 className="text-2xl font-bold text-indigo-900">{grup.title}</h2>
       </div>
       <p className="rounded-2xl bg-indigo-50 px-4 py-3 text-lg text-slate-700 ring-2 ring-indigo-200">
-        5 karışık deneme, her birinde 50 soru. Süre yok; istediğin yerde bırakıp sonra devam edebilirsin.
+        {grup.intro}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
-        {S3_LIST.map((e, i) => {
+        {grup.list.map((e, i) => {
           const best = s3.best[e.id];
           return (
             <section key={e.id} className={`rounded-[1.75rem] bg-gradient-to-br ${COLORS[i]} p-4 text-white shadow-lg`} data-s3-exam={e.id}>
@@ -127,6 +147,8 @@ function Solve({ exam, mode, initial, onExit, onDone }: { exam: S3Exam; mode: Mo
   const answered = picks.filter((p) => p >= 0).length;
   const shown = learn && pick >= 0;
   const textOpts = q.options.every((o) => o.t === 'yazi');
+  // yan yana dizilmiş küçük resimler (şifreler) geniş kutuda gösterilir
+  const wideOpts = q.options.every((o) => o.t === 'svg' && o.w / o.h > 2);
 
   useEffect(() => {
     const t = setTimeout(() => say(q), 300);
@@ -214,7 +236,7 @@ function Solve({ exam, mode, initial, onExit, onDone }: { exam: S3Exam; mode: Mo
           </p>
         </div>
         <S3StemView stem={q.stem} />
-        <div className={`grid gap-2.5 sm:gap-3 ${textOpts ? 'grid-cols-2' : q.options.length === 4 ? 'grid-cols-2' : 'grid-cols-3'} ${q.options.length === 4 ? 'sm:grid-cols-4' : q.options.length === 5 ? 'sm:grid-cols-5' : 'sm:grid-cols-6'}`} role="group" aria-label="Seçenekler">
+        <div className={`grid gap-2.5 sm:gap-3 ${wideOpts ? 'grid-cols-1' : textOpts || q.options.length === 4 ? 'grid-cols-2' : 'grid-cols-3'} ${wideOpts ? 'sm:grid-cols-2' : q.options.length === 4 ? 'sm:grid-cols-4' : q.options.length === 5 ? 'sm:grid-cols-5' : 'sm:grid-cols-6'}`} role="group" aria-label="Seçenekler">
           {q.options.map((o, k) => {
             const tone = shown
               ? k === q.answer
@@ -232,12 +254,12 @@ function Solve({ exam, mode, initial, onExit, onDone }: { exam: S3Exam; mode: Mo
                 onClick={() => choose(k)}
                 aria-pressed={k === pick}
                 aria-label={`${S3_LETTERS[k]}: ${describeCell(o)}`}
-                className={`relative rounded-3xl p-2 shadow-md ring-4 transition active:scale-95 ${textOpts ? 'pl-11 sm:pl-2 sm:pt-10' : 'pt-9'} ${tone}`}
+                className={`relative rounded-3xl p-2 shadow-md ring-4 transition active:scale-95 ${wideOpts ? 'pl-12' : textOpts ? 'pl-11 sm:pl-2 sm:pt-10' : 'pt-9'} ${tone}`}
               >
                 <span className={`absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full text-sm font-bold text-white ${shown && k === q.answer ? 'bg-emerald-500' : shown && k === pick ? 'bg-rose-500' : 'bg-indigo-500'}`}>
                   {S3_LETTERS[k]}
                 </span>
-                <span className={textOpts ? 'block min-h-12' : 'mx-auto block aspect-square w-full max-w-[7rem]'}>
+                <span className={wideOpts ? 'block h-14' : textOpts ? 'block min-h-12' : 'mx-auto block aspect-square w-full max-w-[7rem]'}>
                   <S3CellView cell={o} />
                 </span>
               </button>
@@ -279,7 +301,7 @@ function Solve({ exam, mode, initial, onExit, onDone }: { exam: S3Exam; mode: Mo
   );
 }
 
-function Result({ exam, mode, picks, onList, onAgain }: { exam: S3Exam; mode: Mode; picks: number[]; onList: () => void; onAgain: () => void }) {
+function Result({ kisa, exam, mode, picks, onList, onAgain }: { kisa: string; exam: S3Exam; mode: Mode; picks: number[]; onList: () => void; onAgain: () => void }) {
   const { completeS3Exam } = useApp();
   const total = exam.qs.length;
   const correct = picks.filter((p, i) => p === exam.qs[i].answer).length;
@@ -306,7 +328,7 @@ function Result({ exam, mode, picks, onList, onAgain }: { exam: S3Exam; mode: Mo
     <div className="space-y-4" data-s3-result>
       <section className="rounded-[2rem] bg-gradient-to-br from-indigo-600 to-violet-700 p-6 text-center text-white shadow-xl">
         <p className="font-bold text-white/85">
-          3. Sınıf · {exam.title} · {mode === 'sinav' ? 'Sınav' : 'Öğrenerek çöz'}
+          {kisa} · {exam.title} · {mode === 'sinav' ? 'Sınav' : 'Öğrenerek çöz'}
         </p>
         <p className="mt-2 text-6xl font-bold" data-score>
           {correct}/{total}

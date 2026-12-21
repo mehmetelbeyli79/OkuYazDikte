@@ -1,5 +1,5 @@
 import { maxStageReached, useApp } from '../context/AppContext';
-import { BADGES, BADGE_CATEGORIES, S3_IDS } from '../data/badges';
+import { BADGES, BADGE_CATEGORIES, S12_IDS, S3_IDS } from '../data/badges';
 import { BadgeMedal } from '../components/BadgeMedal';
 import { TopBar } from '../components/TopBar';
 import { useSpeakOnMount } from '../hooks/useSpeakOnMount';
@@ -262,17 +262,24 @@ function BilsemReport() {
           </div>
         ))}
       </div>
-      <div className="mb-4 rounded-2xl bg-white p-3 shadow ring-1 ring-emerald-100" data-s3-report>
-        <p className="mb-2 font-bold text-emerald-800">🎒 3. Sınıf Denemeleri (en iyi sonuç)</p>
-        <div className="grid grid-cols-5 gap-2 text-center">
-          {S3_IDS.map((id, i) => (
-            <div key={id} className="rounded-xl bg-emerald-50 py-1.5">
-              <p className="text-lg font-bold text-emerald-700">{b.s3.best[id] === undefined ? '—' : `%${b.s3.best[id]}`}</p>
-              <p className="text-xs font-bold text-slate-500">{i + 1}. deneme</p>
-            </div>
-          ))}
+      {(
+        [
+          ['s12', '🖍️ 1. ve 2. Sınıf Denemeleri', S12_IDS],
+          ['s3', '🎒 3. Sınıf Denemeleri', S3_IDS],
+        ] as const
+      ).map(([set, title, ids]) => (
+        <div key={set} className="mb-4 rounded-2xl bg-white p-3 shadow ring-1 ring-emerald-100" data-s3-report={set}>
+          <p className="mb-2 font-bold text-emerald-800">{title} (en iyi sonuç)</p>
+          <div className="grid grid-cols-5 gap-2 text-center">
+            {ids.map((id, i) => (
+              <div key={id} className="rounded-xl bg-emerald-50 py-1.5">
+                <p className="text-lg font-bold text-emerald-700">{b.s3.best[id] === undefined ? '—' : `%${b.s3.best[id]}`}</p>
+                <p className="text-xs font-bold text-slate-500">{i + 1}. deneme</p>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      ))}
       <div className="grid gap-2 sm:grid-cols-2">
         {BILSEM_CATS.map((c) => {
           const lv = b.levels[c.id] ?? [];

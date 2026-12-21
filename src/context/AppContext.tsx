@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { lettersUpTo } from '../data/mebCurriculum';
-import { BADGES, DEFAULT_BILSEM, DEFAULT_EXTRA, S3_IDS, type BadgeDef, type BilsemProgress, type ExtraProgress, type ProgressCounters } from '../data/badges';
+import { BADGES, DEFAULT_BILSEM, DEFAULT_EXTRA, S12_IDS, S3_IDS, type BadgeDef, type BilsemProgress, type ExtraProgress, type ProgressCounters } from '../data/badges';
 import { practiceStars } from '../lib/bilsem';
 import { s3Gain, s3LearnGain } from '../lib/s3Gain';
 
@@ -11,7 +11,7 @@ function sanitizeBilsem(b: Partial<BilsemProgress> | undefined): BilsemProgress 
   if (b?.levels && typeof b.levels === 'object')
     for (const [k, arr] of Object.entries(b.levels)) if (Array.isArray(arr)) levels[k] = arr.slice(0, 5).map((v) => n(v, 3));
   const s3: BilsemProgress['s3'] = { best: {}, ogren: [], drafts: {} };
-  for (const id of S3_IDS) {
+  for (const id of [...S12_IDS, ...S3_IDS]) {
     if (b?.s3?.best?.[id] !== undefined) s3.best[id] = n(b.s3.best[id], 100);
     if (Array.isArray(b?.s3?.ogren) && b.s3.ogren.includes(id)) s3.ogren.push(id);
     for (const key of [`${id}:sinav`, `${id}:ogren`]) {
@@ -300,9 +300,9 @@ interface AppContextValue {
   completeBilsemPractice: (cat: string, level: number, correct: number, total: number) => number;
   /** BİLSEM denemesi bitti: her 5 doğruya +1 ⭐; ilk kez %80+ olursa +3 ⭐ */
   completeBilsemExam: (kind: 'mini' | 'buyuk', correct: number, total: number) => number;
-  /** 3. sınıf denemesi bitti. Sınav: en iyi sonucu geçtikçe yıldız; öğrenerek çözme: ilk bitiş +3 ⭐ */
+  /** Sınıf denemesi bitti. Sınav: en iyi sonucu geçtikçe yıldız; öğrenerek çözme: ilk bitiş +3 ⭐ */
   completeS3Exam: (id: string, mode: 'sinav' | 'ogren', correct: number, blank: number, total: number) => number;
-  /** Yarım kalan 3. sınıf denemesini sakla (null: sil) */
+  /** Yarım kalan sınıf denemesini sakla (null: sil) */
   saveS3Draft: (id: string, mode: 'sinav' | 'ogren', picks: number[] | null) => void;
   /** Satranç dersi bitti (1–3 yıldız): ilk bitiş +3 ⭐, ilk 3 yıldız +2 ⭐ */
   completeChessLesson: (id: string, stars: number) => number;

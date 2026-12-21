@@ -60,7 +60,7 @@ export interface BilsemProgress {
   /** en iyi deneme yüzdeleri */
   bestMini: number;
   bestBuyuk: number;
-  /** 3. sınıf denemeleri */
+  /** sınıf denemeleri: 1.–2. sınıf (k1–k5) ve 3. sınıf (d1–d5) */
   s3: S3Progress;
 }
 
@@ -72,7 +72,12 @@ export interface S3Progress {
   /** yarım kalanlar: `${deneme}:${sinav|ogren}` → verilen cevaplar (-1 = boş) */
   drafts: Record<string, number[]>;
 }
+/** 1. ve 2. sınıf denemeleri */
+export const S12_IDS = ['k1', 'k2', 'k3', 'k4', 'k5'];
+/** 3. sınıf denemeleri */
 export const S3_IDS = ['d1', 'd2', 'd3', 'd4', 'd5'];
+/** verilen denemelerin en iyi yüzdeleri (çözülmeyen 0) */
+const sinifBest = (c: BadgeCtx, ids: string[]) => ids.map((id) => c.extra.bilsem.s3.best[id] ?? 0);
 
 export const DEFAULT_BILSEM: BilsemProgress = { levels: {}, correct: 0, answered: 0, exams: 0, bestMini: 0, bestBuyuk: 0, s3: { best: {}, ogren: [], drafts: {} } };
 
@@ -281,11 +286,16 @@ export const BADGES: BadgeDef[] = [
   { id: 'deneme-mini-80', category: 'bilsem', emoji: '🎖️', title: 'Sınav Kahramanı', description: 'Mini Deneme’de %80 ve üzeri başarı gösterdin.', earned: (c) => c.extra.bilsem.bestMini >= 80 },
   { id: 'deneme-buyuk-90', category: 'bilsem', emoji: '🥇', title: 'Altın Beyin', description: 'Büyük Deneme’de %90 ve üzeri başarı gösterdin.', earned: (c) => c.extra.bilsem.bestBuyuk >= 90 },
   { id: 'deneme-tam', category: 'bilsem', emoji: '💯', title: 'Tam Puan', description: 'Bir BİLSEM denemesindeki bütün soruları doğru cevapladın!', earned: (c) => c.extra.bilsem.bestMini >= 100 || c.extra.bilsem.bestBuyuk >= 100 },
-  { id: 's3-ilk', category: 'bilsem', emoji: '🎒', title: 'Üçüncü Sınıf Yolcusu', description: 'Bir 3. sınıf BİLSEM denemesini en az 20 doğruyla bitirdin.', earned: (c) => Object.values(c.extra.bilsem.s3.best).some((v) => v >= 40) },
-  { id: 's3-hepsi', category: 'bilsem', emoji: '🗺️', title: 'Beşte Beş', description: '5 adet 3. sınıf denemesinin hepsinde soruların en az yarısını doğru yaptın.', earned: (c) => S3_IDS.every((id) => (c.extra.bilsem.s3.best[id] ?? 0) >= 50) },
-  { id: 's3-80', category: 'bilsem', emoji: '🦉', title: 'Bilge Baykuş', description: 'Bir 3. sınıf denemesinde %80 ve üzeri başarı gösterdin.', earned: (c) => Object.values(c.extra.bilsem.s3.best).some((v) => v >= 80) },
-  { id: 's3-hepsi-80', category: 'bilsem', emoji: '🏛️', title: 'Büyük Usta', description: '3. sınıf denemelerinin hepsinde %80 ve üzeri başarı gösterdin!', earned: (c) => S3_IDS.every((id) => (c.extra.bilsem.s3.best[id] ?? 0) >= 80) },
-  { id: 's3-tam', category: 'bilsem', emoji: '👑', title: '50’de 50', description: 'Bir 3. sınıf denemesinde 50 sorunun hepsini doğru cevapladın!', earned: (c) => Object.values(c.extra.bilsem.s3.best).some((v) => v >= 100) },
+  { id: 's12-ilk', category: 'bilsem', emoji: '🐣', title: 'Meraklı Civciv', description: 'Bir 1. ve 2. sınıf denemesinde soruların en az yarısını doğru yaptın.', earned: (c) => sinifBest(c, S12_IDS).some((v) => v >= 50) },
+  { id: 's12-hepsi', category: 'bilsem', emoji: '🌻', title: 'Beş Yapraklı Çiçek', description: '1. ve 2. sınıf denemelerinin hepsinde soruların en az yarısını doğru yaptın.', earned: (c) => sinifBest(c, S12_IDS).every((v) => v >= 50) },
+  { id: 's12-80', category: 'bilsem', emoji: '🐝', title: 'Çalışkan Arı', description: 'Bir 1. ve 2. sınıf denemesinde %80 ve üzeri başarı gösterdin.', earned: (c) => sinifBest(c, S12_IDS).some((v) => v >= 80) },
+  { id: 's12-hepsi-80', category: 'bilsem', emoji: '🔮', title: 'Kristal Zihin', description: '1. ve 2. sınıf denemelerinin hepsinde %80 ve üzeri başarı gösterdin!', earned: (c) => sinifBest(c, S12_IDS).every((v) => v >= 80) },
+  { id: 's12-tam', category: 'bilsem', emoji: '🦋', title: 'Hatasız Deneme', description: 'Bir 1. ve 2. sınıf denemesinde bütün soruları doğru cevapladın!', earned: (c) => sinifBest(c, S12_IDS).some((v) => v >= 100) },
+  { id: 's3-ilk', category: 'bilsem', emoji: '🎒', title: 'Üçüncü Sınıf Yolcusu', description: 'Bir 3. sınıf BİLSEM denemesini en az 20 doğruyla bitirdin.', earned: (c) => sinifBest(c, S3_IDS).some((v) => v >= 40) },
+  { id: 's3-hepsi', category: 'bilsem', emoji: '🗺️', title: 'Beşte Beş', description: '5 adet 3. sınıf denemesinin hepsinde soruların en az yarısını doğru yaptın.', earned: (c) => sinifBest(c, S3_IDS).every((v) => v >= 50) },
+  { id: 's3-80', category: 'bilsem', emoji: '🦉', title: 'Bilge Baykuş', description: 'Bir 3. sınıf denemesinde %80 ve üzeri başarı gösterdin.', earned: (c) => sinifBest(c, S3_IDS).some((v) => v >= 80) },
+  { id: 's3-hepsi-80', category: 'bilsem', emoji: '🏛️', title: 'Büyük Usta', description: '3. sınıf denemelerinin hepsinde %80 ve üzeri başarı gösterdin!', earned: (c) => sinifBest(c, S3_IDS).every((v) => v >= 80) },
+  { id: 's3-tam', category: 'bilsem', emoji: '👑', title: '50’de 50', description: 'Bir 3. sınıf denemesinde 50 sorunun hepsini doğru cevapladın!', earned: (c) => sinifBest(c, S3_IDS).some((v) => v >= 100) },
   // — Satranç Okulu —
   { id: 'satranc-tahta', category: 'satranc', emoji: '🏁', title: 'Tahta Kâşifi', description: 'Satranç tahtasını tanıdın: 64 kare, sağ el beyaz!', earned: (c) => chessDone(c, 'tahta') },
   { id: 'satranc-kale', category: 'satranc', emoji: '🏰', title: 'Kale Ustası', description: 'Kalenin dümdüz gittiğini öğrendin.', earned: (c) => chessDone(c, 'kale') },

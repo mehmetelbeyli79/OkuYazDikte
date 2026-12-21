@@ -11,7 +11,7 @@
  */
 import { S3_RAW } from '../data/sinif3Exams.ts';
 
-export type S3Topic = 'oruntu' | 'matris' | 'analoji' | 'kare' | 'farkli' | 'sayma' | 'sayi' | 'uzamsal' | 'sozel' | 'mantik' | 'sifre';
+export type S3Topic = 'oruntu' | 'matris' | 'analoji' | 'kare' | 'farkli' | 'sayma' | 'sayi' | 'uzamsal' | 'sozel' | 'mantik' | 'sifre' | 'butun' | 'katlama' | 'gorsel';
 
 export interface RawQuestion {
   t: string;
@@ -45,7 +45,9 @@ export type S3Cell =
   | { t: 'ic'; dis: S3Shape; ic: S3Shape }
   | { t: 'izgara'; rows: string[] }
   | { t: 'delik'; pts: [number, number][] }
-  | { t: 'yazi'; v: string };
+  | { t: 'yazi'; v: string }
+  /** Hazır çizim (src/lib/ciz.ts); ad: ekran okuyucu ve açıklama için tarifi */
+  | { t: 'svg'; svg: string; ad: string; w: number; h: number };
 
 export type S3Stem =
   | { k: 'yok' }
@@ -60,6 +62,7 @@ export type S3Stem =
   | { k: 'ayna'; axis: 'dikey' | 'yatay'; cell: S3Cell }
   | { k: 'don' | 'tek' | 'bosluk'; cell: S3Cell }
   | { k: 'ciz'; id: string }
+  | { k: 'svg'; svg: string; w: number; h: number }
   | { k: 'kup' };
 
 export interface S3Question {
@@ -92,6 +95,9 @@ export const S3_TOPICS: { id: S3Topic; title: string; emoji: string }[] = [
   { id: 'sozel', title: 'Sözel İlişki', emoji: '💬' },
   { id: 'mantik', title: 'Mantık', emoji: '⚖️' },
   { id: 'sifre', title: 'Şifre ve Kodlama', emoji: '🔐' },
+  { id: 'butun', title: 'Parça ve Bütün', emoji: '🧩' },
+  { id: 'katlama', title: 'Kâğıt Katlama', emoji: '📄' },
+  { id: 'gorsel', title: 'Eşini Bulma', emoji: '👯' },
 ];
 
 const COLOR_TR: Record<string, string> = { K: 'kırmızı', M: 'mavi', Y: 'yeşil', S: 'sarı', P: 'mor', O: 'turuncu', T: 'turkuaz', B: 'pembe', W: 'içi boş', D: 'koyu yeşil', L: 'açık yeşil', '#': 'siyah' };
@@ -199,6 +205,8 @@ export function describeCell(c: S3Cell): string {
       return `${c.pts.length} delikli kâğıt`;
     case 'yazi':
       return c.v;
+    case 'svg':
+      return c.ad;
   }
 }
 
