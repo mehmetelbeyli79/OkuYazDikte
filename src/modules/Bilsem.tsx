@@ -1,6 +1,6 @@
 import confetti from 'canvas-confetti';
 import { ArrowLeft, ChevronDown, Clock, Lock, Play, RotateCcw, Volume2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { CellView, StemView } from '../components/BilsemFigures';
 import { TopBar } from '../components/TopBar';
 import { useApp } from '../context/AppContext';
@@ -20,6 +20,9 @@ import {
 } from '../lib/bilsem';
 import { sfx } from '../lib/sfx';
 import { speak, stopSpeaking } from '../lib/speech';
+
+/** 250 sorunun verisi ancak açılınca yüklenir */
+const BilsemSinif3 = lazy(() => import('./BilsemSinif3').then((m) => ({ default: m.BilsemSinif3 })));
 
 /**
  * BİLSEM HAZIRLIK — 1. sınıf grup tarama uygulamasına benzer, şekilli akıl yürütme soruları.
@@ -48,6 +51,7 @@ const TIPS: Record<Category, string> = {
 
 type View =
   | { k: 'hub' }
+  | { k: 's3' }
   | { k: 'cat'; cat: Category }
   | { k: 'quiz'; mode: 'practice'; cat: Category; level: number; qs: Question[] }
   | { k: 'quiz'; mode: 'exam'; kind: ExamKind; qs: Question[] }
@@ -62,7 +66,13 @@ export function Bilsem() {
   const startExam = (kind: ExamKind) => setView({ k: 'quiz', mode: 'exam', kind, qs: examSet(kind) });
 
   let body;
-  if (view.k === 'hub') body = <Hub onCat={(cat) => setView({ k: 'cat', cat })} onExam={startExam} />;
+  if (view.k === 'hub') body = <Hub onCat={(cat) => setView({ k: 'cat', cat })} onExam={startExam} onS3={() => setView({ k: 's3' })} />;
+  else if (view.k === 's3')
+    body = (
+      <Suspense fallback={<p className="card text-center text-xl font-bold text-slate-600">Denemeler açılıyor…</p>}>
+        <BilsemSinif3 onBack={() => setView({ k: 'hub' })} />
+      </Suspense>
+    );
   else if (view.k === 'cat') body = <CategoryView cat={view.cat} onBack={() => setView({ k: 'hub' })} onStart={(lv) => startPractice(view.cat, lv)} />;
   else if (view.k === 'quiz')
     body = (
@@ -97,7 +107,7 @@ export function Bilsem() {
 }
 
 // ------------------------------------------------------------------ ANA SAYFA
-function Hub({ onCat, onExam }: { onCat: (c: Category) => void; onExam: (k: ExamKind) => void }) {
+function Hub({ onCat, onExam, onS3 }: { onCat: (c: Category) => void; onExam: (k: ExamKind) => void; onS3: () => void }) {
   const { progress } = useApp();
   const b = progress.extra.bilsem;
   const [info, setInfo] = useState(false);
@@ -171,6 +181,24 @@ function Hub({ onCat, onExam }: { onCat: (c: Category) => void; onExam: (k: Exam
         })}
       </section>
 
+      <button
+        data-s3-entry
+        onClick={() => {
+          sfx.click();
+          onS3();
+          window.scrollTo(0, 0);
+        }}
+        className="flex w-full items-center gap-4 rounded-[1.75rem] bg-gradient-to-br from-emerald-500 to-teal-700 p-4 text-left text-white shadow-lg transition active:scale-[0.98]"
+      >
+        <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-white/20 text-4xl ring-2 ring-white/40">🎒</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-2xl font-bold">3. Sınıf Denemeleri</span>
+          <span className="block text-sm font-bold text-white/90">5 karışık deneme · 250 soru · açıklamalı çözüm</span>
+          <span className="mt-1 inline-block rounded-full bg-white/25 px-2 py-0.5 text-xs font-bold">{Object.keys(b.s3.best).length}/5 deneme bitti</span>
+        </span>
+        <Play className="shrink-0" size={30} />
+      </button>
+
       <h2 className="pt-1 text-2xl font-bold text-indigo-900">🧩 Soru Türleri</h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {CATEGORIES.map((c) => {
@@ -223,6 +251,10 @@ function Hub({ onCat, onExam }: { onCat: (c: Category) => void; onExam: (k: Exam
             <p>
               Bu bölümdeki sorular bu soru türlerine benzeyen <b>özgün alıştırmalardır</b>; resmî sınav soruları değildir. Soru sayısı, süre ve takvim her yıl
               MEB’in yayımladığı <i>BİLSEM Öğrenci Tanılama ve Yerleştirme Kılavuzu</i>’nda duyurulur; güncel bilgiyi oradan ve okulunuzdan alın.
+            </p>
+            <p>
+              <b>3. Sınıf Denemeleri</b>, derlenmiş deneme sorularından uyarlanmıştır; bunlar da resmî ya da çıkmış sınav soruları
+              değildir.
             </p>
             <div className="rounded-2xl bg-amber-50 p-3 ring-2 ring-amber-200" data-bilsem-note>
               <p className="font-bold text-amber-800">⚠️ “Çıkmış sorular” hakkında</p>

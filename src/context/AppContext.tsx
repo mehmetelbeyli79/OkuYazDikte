@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { lettersUpTo } from '../data/mebCurriculum';
-import { BADGES, DEFAULT_BILSEM, DEFAULT_EXTRA, type BadgeDef, type BilsemProgress, type ExtraProgress, type ProgressCounters } from '../data/badges';
+import { BADGES, DEFAULT_BILSEM, DEFAULT_EXTRA, S3_IDS, type BadgeDef, type BilsemProgress, type ExtraProgress, type ProgressCounters } from '../data/badges';
 import { practiceStars } from '../lib/bilsem';
+import { s3Gain, s3LearnGain } from '../lib/s3Gain';
 
 /** Kayıttaki BİLSEM ilerlemesini güvenli hâle getir (eski/bozuk kayıtlar için) */
 function sanitizeBilsem(b: Partial<BilsemProgress> | undefined): BilsemProgress {
@@ -9,7 +10,16 @@ function sanitizeBilsem(b: Partial<BilsemProgress> | undefined): BilsemProgress 
   const levels: Record<string, number[]> = {};
   if (b?.levels && typeof b.levels === 'object')
     for (const [k, arr] of Object.entries(b.levels)) if (Array.isArray(arr)) levels[k] = arr.slice(0, 5).map((v) => n(v, 3));
-  return { ...DEFAULT_BILSEM, levels, correct: n(b?.correct), answered: n(b?.answered), exams: n(b?.exams), bestMini: n(b?.bestMini, 100), bestBuyuk: n(b?.bestBuyuk, 100) };
+  const s3: BilsemProgress['s3'] = { best: {}, ogren: [], drafts: {} };
+  for (const id of S3_IDS) {
+    if (b?.s3?.best?.[id] !== undefined) s3.best[id] = n(b.s3.best[id], 100);
+    if (Array.isArray(b?.s3?.ogren) && b.s3.ogren.includes(id)) s3.ogren.push(id);
+    for (const key of [`${id}:sinav`, `${id}:ogren`]) {
+      const d = b?.s3?.drafts?.[key];
+      if (Array.isArray(d)) s3.drafts[key] = d.slice(0, 50).map((v) => (Number.isInteger(v) && v >= 0 && v < 6 ? v : -1));
+    }
+  }
+  return { ...DEFAULT_BILSEM, s3, levels, correct: n(b?.correct), answered: n(b?.answered), exams: n(b?.exams), bestMini: n(b?.bestMini, 100), bestBuyuk: n(b?.bestBuyuk, 100) };
 }
 import { DAILY_CHEST_STARS, dailyDone, pickDailyTasks, type DailyKind, type DailyState } from '../data/dailyTasks';
 import { HERO_RANKS, rankIndexFor, type HeroRank } from '../data/heroRanks';
@@ -290,6 +300,10 @@ interface AppContextValue {
   completeBilsemPractice: (cat: string, level: number, correct: number, total: number) => number;
   /** BİLSEM denemesi bitti: her 5 doğruya +1 ⭐; ilk kez %80+ olursa +3 ⭐ */
   completeBilsemExam: (kind: 'mini' | 'buyuk', correct: number, total: number) => number;
+  /** 3. sınıf denemesi bitti. Sınav: en iyi sonucu geçtikçe yıldız; öğrenerek çözme: ilk bitiş +3 ⭐ */
+  completeS3Exam: (id: string, mode: 'sinav' | 'ogren', correct: number, blank: number, total: number) => number;
+  /** Yarım kalan 3. sınıf denemesini sakla (null: sil) */
+  saveS3Draft: (id: string, mode: 'sinav' | 'ogren', picks: number[] | null) => void;
   /** Satranç dersi bitti (1–3 yıldız): ilk bitiş +3 ⭐, ilk 3 yıldız +2 ⭐ */
   completeChessLesson: (id: string, stars: number) => number;
   /** Simit Arabası seviyesi (1–3 yıldız): ilk bitiş +2 ⭐, ilk 3 yıldız +1 ⭐ */
@@ -324,6 +338,8 @@ const Ctx = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PersistedState>(load);
   const [newBadges, setNewBadges] = useState<BadgeDef[]>([]);
+  // sabit kimlik: rozet bildirimi her kayıtta yeniden kutlama başlatmasın
+  const dismissBadges = useCallback(() => setNewBadges([]), []);
   const [rankUp, setRankUp] = useState<HeroRank | null>(null);
 
   useEffect(() => {
@@ -593,6 +609,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return gain;
   }, []);
 
+  const completeS3Exam = useCallback((id: string, mode: 'sinav' | 'ogren', correct: number, blank: number, total: number) => {
+    const s0 = stateRef.current.progress.extra.bilsem.s3;
+    const learnDone = mode === 'ogren' && blank === 0 && !s0.ogren.includes(id);
+    const gain = mode === 'sinav' ? s3Gain(correct, total, s0.best[id] ?? 0) : learnDone ? s3LearnGain : 0;
+    const pct = total ? Math.round((correct / total) * 100) : 0;
+    setState((s) => {
+      const b = s.progress.extra.bilsem;
+      const p = touchStreak(s.progress);
+      const { [`${id}:${mode}`]: _done, ...drafts } = b.s3.drafts;
+      const bilsem = {
+        ...b,
+        correct: b.correct + correct,
+        answered: b.answered + total - blank,
+        s3: {
+          drafts,
+          best: mode === 'sinav' ? { ...b.s3.best, [id]: Math.max(b.s3.best[id] ?? 0, pct) } : b.s3.best,
+          ogren: learnDone ? [...b.s3.ogren, id] : b.s3.ogren,
+        },
+      };
+      return { ...s, progress: withBadges({ ...p, stars: p.stars + gain, extra: { ...p.extra, bilsem } }, s.settings) };
+    });
+    return gain;
+  }, []);
+
+  const saveS3Draft = useCallback((id: string, mode: 'sinav' | 'ogren', picks: number[] | null) => {
+    setState((s) => {
+      const b = s.progress.extra.bilsem;
+      const { [`${id}:${mode}`]: _old, ...rest } = b.s3.drafts;
+      const drafts = picks ? { ...rest, [`${id}:${mode}`]: picks } : rest;
+      return { ...s, progress: { ...s.progress, extra: { ...s.progress.extra, bilsem: { ...b, s3: { ...b.s3, drafts } } } } };
+    });
+  }, []);
+
   const completeChessLesson = useCallback((id: string, stars: number) => {
     const prev = stateRef.current.progress.extra.chess[id] ?? 0;
     const gain = (prev === 0 ? 3 : 0) + (stars >= 3 && prev < 3 ? 2 : 0);
@@ -663,6 +712,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       completeLokum,
       completeBilsemPractice,
       completeBilsemExam,
+      completeS3Exam,
+      saveS3Draft,
       completeChessLesson,
       completeSimit,
       completeKilim,
@@ -677,11 +728,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       recordSyllable,
       weakSyllables,
       newBadges,
-      dismissBadges: () => setNewBadges([]),
+      dismissBadges,
       rankUp,
       dismissRankUp: () => setRankUp(null),
     }),
-    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, completeCesme, completeSaklambac, completeLokum, completeBilsemPractice, completeBilsemExam, completeChessLesson, completeSimit, completeKilim, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, rankUp],
+    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, completeCesme, completeSaklambac, completeLokum, completeBilsemPractice, completeBilsemExam, completeS3Exam, saveS3Draft, completeChessLesson, completeSimit, completeKilim, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, dismissBadges, rankUp],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

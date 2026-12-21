@@ -39,7 +39,7 @@ OkuYaz/
    │  ├─ storiesAndListening.ts # Hikâyeler, dinleme metinleri, kelime merdivenleri (harf kilitli)
    │  ├─ dailyTasks.ts         # Günlük 3 görev havuzu ve tarih tohumlu seçim
    │  ├─ heroes.ts             # 8 kahraman ve güçleri
-   │  ├─ badges.ts             # 125 rozet, 6 kategori
+   │  ├─ badges.ts             # 130 rozet, 6 kategori
    │  ├─ chessLessons.ts       # Satranç Okulu: 10 ders, 47 alıştırma
    │  └─ simitLevels.ts        # Simit Arabası'nın 30 sokağı (en az hamle sayısıyla)
    ├─ lib/
@@ -260,11 +260,21 @@ ve tam olarak bir doğru cevap vardır (üretici 26.000 soruluk otomatik testle 
 - **Çalışma seti:** 8 soru, anında geri bildirim ve açıklama. 5+ doğru seviyeyi geçirir (ilk geçiş +2 ⭐, 8/8 ilk kez +1 ⭐).
 - **Deneme sınavı:** Mini (26 soru, 50 sn/soru) ve Büyük (52 soru, 60 sn/soru); gerçek sınav gibi geri bildirim sonda, kolaydan zora,
   türlere göre başarı çubukları, "Yanlışlarımı incele". Her 5 doğru +1 ⭐, ilk kez %80+ olursa +3 ⭐.
-- **Rozetlerim:** "BİLSEM Karnem" bölümü ve 26 rozetlik "BİLSEM Yolu" kategorisi.
+- **Rozetlerim:** "BİLSEM Karnem" bölümü ve 31 rozetlik "BİLSEM Yolu" kategorisi.
 - "Çıkmış sorular" notu: MEB 1. sınıf grup tarama sorularını yayımlamaz (son yayımlanan 2015 kitapçıkları 2–4. sınıflar içindir).
   Uygulama bu yüzden gerçek soru içermez; veliye MEB'in resmî "Örnek Tablet Soruları (Bilsem Demo)" uygulamasını önerir.
 - Bilgilendirme: Bu sorular resmî sınav soruları değildir; soru sayısı, süre ve takvim için MEB'in yıllık *BİLSEM Öğrenci Tanılama ve
   Yerleştirme Kılavuzu* esas alınmalıdır.
+
+### 3. Sınıf Denemeleri
+Derlenmiş 5 karışık deneme (5 × 50 = 250 soru, 4–6 seçenek), kaynaktaki soru ve seçenek sırası korunarak uyarlanmıştır.
+Resmî ya da çıkmış sınav soruları değildir.
+
+- `src/data/sinif3Exams.ts`: sorular (kısa yazımla); kaynakta hatalı olup düzeltilen sorularda `fix` notu vardır.
+- `src/lib/sinif3.ts`: yazımı çözer · `src/components/Sinif3Figures.tsx`: çizimler · `src/modules/BilsemSinif3.tsx`: ekranlar.
+- **Sınav:** süresiz, sorular arasında gezilebilir, sonuç sonda (konulara göre çubuklar, yanlış inceleme). Her 5 doğru +1 ⭐, ilk %80+ için +5 ⭐;
+  tekrarında yalnız rekorun üstü ödüllendirilir. **Öğrenerek çöz:** her sorudan sonra açıklama; ilk tam bitiş +3 ⭐.
+- Yarım kalan denemeler kaydedilir; aynı düğme kaldığı sorudan devam ettirir.
 
 ## Satranç Okulu (`#/satranc`)
 1. sınıf ve ilkokul öğrencilerine satrancı sıfırdan öğreten 10 ders. Her ders sesli anlatım, hamleleri gösteren kısa bir canlandırma
@@ -309,7 +319,7 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   "Yazdır / PDF" yalnızca kağıdı basar (`@media print`).
 - **Günlük 3 Görev (ana sayfa):** görevler her gün tarihe göre seçilir (`src/data/dailyTasks.ts`). Üçü bitince
   Günlük Sürpriz Sandık açılır (+50 ⭐).
-- **Rozetler:** 125 rozet, 6 kategori (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim, BİLSEM Yolu, Satranç Okulu) ve renkli SVG
+- **Rozetler:** 130 rozet, 6 kategori (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim, BİLSEM Yolu, Satranç Okulu) ve renkli SVG
   madalyalar. Veri sürümü 6'dır; eski kayıtlar otomatik taşınır.
 
 ## Kahraman Yolculuğu (rütbeler)
@@ -320,7 +330,7 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   değiştirmek tüm kayıtlara anında uygulanır.
 - **Rozetler sayfası:** 5 istatistik kartı aynen durur. Altında rütbe kartı yer alır: SVG amblem ve sonraki rütbeye
   kalan yıldızı gösteren animasyonlu ilerleme çubuğu. Onun altında rütbe vitrini (kazanılanlar altın çerçeveli,
-  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 125 rozet bulunur. 10 rütbe vardır: son üçü Altın Kalem Ustası (1700), Lale Bahçesi Bilgesi (2300) ve
+  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 130 rozet bulunur. 10 rütbe vardır: son üçü Altın Kalem Ustası (1700), Lale Bahçesi Bilgesi (2300) ve
   Selçuklu Yıldızı (3000).
 - **Üst çubuk:** yıldız göstergesinin yanında rütbe etiketi görünür.
 - **Rütbe atlama:** konfeti, Web Audio fanfarı ve sesli "Tebrikler! Yeni Kahraman Rütbesi Kazandın!" penceresi açılır.
