@@ -2,6 +2,7 @@ import { LETTER_GROUPS, LETTER_ORDER } from './mebCurriculum';
 import { STORIES } from './storiesAndListening';
 import { HEROES, isHeroUnlocked } from './heroes';
 import { CATEGORIES as BILSEM_CATS, type Category as BilsemCat } from '../lib/bilsem';
+import { LEVEL_COUNT as CINI_COUNT } from '../lib/ciniPuzzle';
 
 export interface ProgressCounters {
   tracing: number;
@@ -48,7 +49,20 @@ export interface ExtraProgress {
   simit: number[];
   /** Kilim Atölyesi: seviye başına sonuç (1 = bitti, 2 = ipucusuz) */
   kilim: number[];
+  /** Gizli Çini (resimli mantık bulmacası): seviye başına sonuç (1 = bitti, 2 = ipucusuz) */
+  cini: number[];
+  /** Lale Sudoku: seviye başına sonuç (1 = bitti, 2 = ipucusuz) */
+  sudoku: number[];
+  /** Satranç Okulu, bilgisayarla oyun: seviye başına galibiyet (Çırak, Kalfa, Usta) */
+  chessPlay: ChessPlayStats;
 }
+
+export interface ChessPlayStats {
+  wins: number[];
+  draws: number;
+  losses: number;
+}
+export const CHESS_PLAY_LEVELS = 3;
 
 export interface BilsemProgress {
   /** tür → seviye başına en iyi yıldız (0 = geçilmedi) */
@@ -100,6 +114,9 @@ export const DEFAULT_EXTRA: ExtraProgress = {
   chess: {},
   simit: [],
   kilim: [],
+  cini: [],
+  sudoku: [],
+  chessPlay: { wins: [0, 0, 0], draws: 0, losses: 0 },
 };
 
 export interface BadgeCtx {
@@ -112,7 +129,7 @@ export interface BadgeCtx {
   stages: Partial<Record<string, number[]>>;
 }
 
-export type BadgeCategory = 'genel' | 'okuma' | 'oyun' | 'kahraman' | 'bilsem' | 'satranc';
+export type BadgeCategory = 'genel' | 'okuma' | 'oyun' | 'kahraman' | 'bilsem' | 'satranc' | 'tarih';
 
 export const BADGE_CATEGORIES: { id: BadgeCategory; title: string; emoji: string; colors: [string, string] }[] = [
   { id: 'genel', title: 'Genel Başarılar', emoji: '⭐', colors: ['#f59e0b', '#fde68a'] },
@@ -121,6 +138,7 @@ export const BADGE_CATEGORIES: { id: BadgeCategory; title: string; emoji: string
   { id: 'kahraman', title: 'Kahraman & Azim', emoji: '🦸', colors: ['#8b5cf6', '#ddd6fe'] },
   { id: 'bilsem', title: 'BİLSEM Yolu', emoji: '🧠', colors: ['#4f46e5', '#c7d2fe'] },
   { id: 'satranc', title: 'Satranç Okulu', emoji: '♟️', colors: ['#0f766e', '#99f6e4'] },
+  { id: 'tarih', title: 'Türk Devletleri', emoji: '📜', colors: ['#b91c1c', '#fecaca'] },
 ];
 
 export interface BadgeDef {
@@ -166,6 +184,39 @@ const ALL_CHESS = ['tahta', ...PIECE_LESSONS, 'dizilis', 'sahcek', 'mat'];
 const simitDone = (c: BadgeCtx) => c.extra.simit.filter((v) => v > 0).length;
 const simitPerfect = (c: BadgeCtx) => c.extra.simit.filter((v) => v >= 3).length;
 const kilimDone = (c: BadgeCtx) => c.extra.kilim.filter((v) => v > 0).length;
+const ciniDone = (c: BadgeCtx) => c.extra.cini.filter((v) => v > 0).length;
+const ciniClean = (c: BadgeCtx) => c.extra.cini.filter((v) => v >= 2).length;
+const sudokuDone = (c: BadgeCtx) => c.extra.sudoku.filter((v) => v > 0).length;
+const sudokuClean = (c: BadgeCtx) => c.extra.sudoku.filter((v) => v >= 2).length;
+const chessWins = (c: BadgeCtx) => c.extra.chessPlay.wins.reduce((a, b) => a + b, 0);
+const chessGames = (c: BadgeCtx) => chessWins(c) + c.extra.chessPlay.draws + c.extra.chessPlay.losses;
+
+/** Türk Devletleri rozetleri: her biri bir devletten kısa bir bilgi ve uygulamadaki bir hedef */
+const TARIH: BadgeDef[] = [
+  { id: 'tarih-hun', category: 'tarih', emoji: '🐎', title: 'Mete Han’ın Onlu Düzeni', description: 'Asya Hun Devleti’nde Mete Han ordusunu onlu sisteme göre düzenledi: 10, 100, 1000. Sen de 100 oyun turu tamamladın!', earned: (c) => c.counters.games >= 100 },
+  { id: 'tarih-gokturk', category: 'tarih', emoji: '🪨', title: 'Orhun Yazıtları', description: 'Göktürklerin taşlara kazıdığı Orhun Yazıtları, Türkçenin bilinen en eski yazılı metinlerindendir. Sen de 300 harf yazdın!', earned: (c) => c.counters.tracing >= 300 },
+  { id: 'tarih-uygur', category: 'tarih', emoji: '🪵', title: 'Uygur Tahta Baskısı', description: 'Uygurlar yerleşik hayata geçti; kâğıt kullandı, tahta kalıplarla baskı yaparak kitap çoğalttı. Sen de 30 dikte yazdın!', earned: (c) => c.counters.dictation >= 30 },
+  { id: 'tarih-kutadgu', category: 'tarih', emoji: '📘', title: 'Kutadgu Bilig', description: 'Karahanlılar döneminde Yusuf Has Hacib, “mutluluk veren bilgi” anlamına gelen Kutadgu Bilig’i yazdı. Sen de 30 hikâye okudun!', earned: (c) => c.extra.storiesDone >= 30 },
+  { id: 'tarih-divan', category: 'tarih', emoji: '📗', title: 'Divanü Lügati’t-Türk', description: 'Kaşgarlı Mahmud, Türkçenin bilinen ilk sözlüklerinden Divanü Lügati’t-Türk’ü yazdı. Sen de 250 kez doğru okudun!', earned: (c) => c.counters.reading >= 250 },
+  { id: 'tarih-gazneli', category: 'tarih', emoji: '💠', title: 'İlk Sultan', description: 'Gazneli Mahmud, “sultan” unvanını kullanan ilk Türk hükümdarıdır. Sen de 2000 yıldız toplayıp yıldızların sultanı oldun!', earned: (c) => c.stars >= 2000 },
+  { id: 'tarih-nizamiye', category: 'tarih', emoji: '🏫', title: 'Nizamiye Medresesi', description: 'Büyük Selçuklular, zamanının en ünlü okulları olan Nizamiye Medreselerini kurdu. Sen de BİLSEM’de 300 doğru cevap verdin!', earned: (c) => c.extra.bilsem.correct >= 300 },
+  { id: 'tarih-kervansaray', category: 'tarih', emoji: '🐫', title: 'Kervansaray', description: 'Anadolu Selçukluları ticaret yollarına kervansaraylar yaptırdı. Sen de Simit Arabası’nda 20 sokak, Çeşme Yolu’nda 20 bahçe açtın!', earned: (c) => simitDone(c) >= 20 && c.extra.cesmeLevel >= 20 },
+  { id: 'tarih-rasathane', category: 'tarih', emoji: '🔭', title: 'Uluğ Bey Rasathanesi', description: 'Timurlu hükümdarı Uluğ Bey hem matematikçi hem gökbilimciydi; Semerkant’ta bir rasathane kurdu. Sen de 20 Lale Sudoku çözdün!', earned: (c) => sudokuDone(c) >= 20 },
+  { id: 'tarih-tacmahal', category: 'tarih', emoji: '🕌', title: 'Tac Mahal', description: 'Dünyanın en güzel yapılarından Tac Mahal, Babürlüler döneminde yapıldı. Sen de Kilim Atölyesi’nde 40 kilim dokudun!', earned: (c) => kilimDone(c) >= 40 },
+  { id: 'tarih-iznik', category: 'tarih', emoji: '🎨', title: 'İznik Çinisi', description: 'Osmanlı döneminde İznik çinileri dünyaca ünlendi. Sen de Gizli Çini’nin bütün resimlerini buldun!', earned: (c) => ciniDone(c) >= CINI_COUNT },
+  { id: 'tarih-piri', category: 'tarih', emoji: '⛵', title: 'Piri Reis Haritası', description: 'Osmanlı denizcisi Piri Reis, 1513’te ünlü dünya haritasını çizdi. Sen de 8 macera haritasının hepsinde 10. bölüme ulaştın!', earned: (c) => stage10Count(c) >= 8 },
+  { id: 'tarih-lokum', category: 'tarih', emoji: '🍡', title: 'Osmanlı Lokumu', description: 'Lokum, Osmanlı mutfağından bütün dünyaya yayılan bir tatlıdır. Sen de Lokumcu Dükkânı’nda 40 seviye bitirdin!', earned: (c) => lokumDone(c) >= 40 },
+];
+
+/** Satranç maçı rozetleri */
+const CHESS_PLAY_BADGES: BadgeDef[] = [
+  { id: 'satranc-ilk-mac', category: 'satranc', emoji: '🕹️', title: 'İlk Maç', description: 'Bilgisayarla ilk satranç maçını bitirdin.', earned: (c) => chessGames(c) >= 1 },
+  { id: 'satranc-cirak', category: 'satranc', emoji: '🥉', title: 'Çırağı Yendim', description: 'Çırak seviyesindeki bilgisayarı mat ettin.', earned: (c) => (c.extra.chessPlay.wins[0] ?? 0) >= 1 },
+  { id: 'satranc-kalfa', category: 'satranc', emoji: '🥈', title: 'Kalfayı Yendim', description: 'Kalfa seviyesindeki bilgisayarı mat ettin.', earned: (c) => (c.extra.chessPlay.wins[1] ?? 0) >= 1 },
+  { id: 'satranc-usta-yendi', category: 'satranc', emoji: '🏵️', title: 'Ustayı Yendim', description: 'Usta seviyesindeki bilgisayarı mat ettin. Harika bir oyuncusun!', earned: (c) => (c.extra.chessPlay.wins[2] ?? 0) >= 1 },
+  { id: 'satranc-10', category: 'satranc', emoji: '🛡️', title: 'On Galibiyet', description: 'Bilgisayarla oynadığın maçlarda 10 galibiyete ulaştın.', earned: (c) => chessWins(c) >= 10 },
+  { id: 'satranc-beraber', category: 'satranc', emoji: '⚖️', title: 'Dostça Beraberlik', description: 'Bir satranç maçını berabere bitirdin.', earned: (c) => c.extra.chessPlay.draws >= 1 },
+];
 const saklambacPerfect = (c: BadgeCtx) => c.extra.saklambac.filter((v) => v >= 3).length;
 const maxStage = (c: BadgeCtx) =>
   Math.max(0, ...Object.values(c.stages).map((a) => (a ? a.reduce((m, v, i) => (v > 0 ? i + 1 : m), 0) : 0)));
@@ -262,7 +313,7 @@ export const BADGES: BadgeDef[] = [
   { id: 'lokum-1', category: 'oyun', emoji: '🍬', title: 'Çırak Lokumcu', description: 'Lokumcu Dükkânı’nın ilk kavanozlarını dizdin.', earned: (c) => lokumDone(c) >= 1 },
   { id: 'lokum-10', category: 'oyun', emoji: '🫙', title: 'Kalfa Lokumcu', description: 'Lokumcu Dükkânı’nda 10 seviye bitirdin.', earned: (c) => lokumDone(c) >= 10 },
   { id: 'lokum-20', category: 'oyun', emoji: '❓', title: 'Gizem Çözücü', description: 'Lokumcu Dükkânı’nda 20 seviye bitirdin; sırada gizemli kutular var!', earned: (c) => lokumDone(c) >= 20 },
-  { id: 'lokum-30', category: 'oyun', emoji: '🏪', title: 'Usta Lokumcu', description: 'Lokumcu Dükkânı’nın 30 seviyesinin hepsini bitirdin.', earned: (c) => lokumDone(c) >= 30 },
+  { id: 'lokum-30', category: 'oyun', emoji: '🏪', title: 'Usta Lokumcu', description: 'Lokumcu Dükkânı’nda 30 seviye bitirdin.', earned: (c) => lokumDone(c) >= 30 },
   { id: 'lokum-ipucusuz', category: 'oyun', emoji: '🧠', title: 'Kendi Başıma', description: 'Lokumcu Dükkânı’nda 10 seviyeyi hiç ipucu almadan bitirdin.', earned: (c) => lokumClean(c) >= 10 },
   // — BİLSEM Yolu —
   { id: 'bilsem-ilk', category: 'bilsem', emoji: '💡', title: 'Meraklı Zihin', description: 'BİLSEM Hazırlık’ta ilk çalışma setini başarıyla bitirdin.', earned: (c) => Object.values(c.extra.bilsem.levels).some((a) => a.some((v) => v > 0)) },
@@ -317,6 +368,21 @@ export const BADGES: BadgeDef[] = [
   { id: 'simit-en-kisa', category: 'oyun', emoji: '📐', title: 'En Kısa Yol', description: 'Simit Arabası’nda 10 sokağı en az hamleyle (3 yıldız) bitirdin.', earned: (c) => simitPerfect(c) >= 10 },
   { id: 'kilim-1', category: 'oyun', emoji: '🧶', title: 'İplik Çırağı', description: 'Kilim Atölyesi’nde ilk kilimini dokudun.', earned: (c) => kilimDone(c) >= 1 },
   { id: 'kilim-15', category: 'oyun', emoji: '🪡', title: 'Dokuma Kalfası', description: 'Kilim Atölyesi’nde 15 kilim dokudun.', earned: (c) => kilimDone(c) >= 15 },
-  { id: 'kilim-30', category: 'oyun', emoji: '🟥', title: 'Usta Kilimci', description: 'Kilim Atölyesi’nin 30 kiliminin hepsini dokudun.', earned: (c) => kilimDone(c) >= 30 },
+  { id: 'kilim-30', category: 'oyun', emoji: '🟥', title: 'Usta Kilimci', description: 'Kilim Atölyesi’nde 30 kilim dokudun.', earned: (c) => kilimDone(c) >= 30 },
+  { id: 'kilim-usta', category: 'oyun', emoji: '🧵', title: 'Usta Tezgâhı', description: 'Kilim Atölyesi’nin ilk Usta Kilimi’ni (31. kilim) dokudun.', earned: (c) => (c.extra.kilim[30] ?? 0) > 0 },
+  { id: 'kilim-45', category: 'oyun', emoji: '🎀', title: 'Kilim Ustası', description: 'Kilim Atölyesi’nin 45 kiliminin hepsini dokudun.', earned: (c) => kilimDone(c) >= 45 },
+  { id: 'lokum-usta', category: 'oyun', emoji: '🧁', title: 'Usta Dükkânın Kapısı', description: 'Lokumcu Dükkânı’nın ilk Usta Dükkân seviyesini (31. seviye) bitirdin.', earned: (c) => (c.extra.lokum[30] ?? 0) > 0 },
+  { id: 'lokum-45', category: 'oyun', emoji: '🍭', title: 'Lokum Sarayı', description: 'Lokumcu Dükkânı’nın 45 seviyesinin hepsini bitirdin.', earned: (c) => lokumDone(c) >= 45 },
+  // — Gizli Çini & Lale Sudoku —
+  { id: 'cini-1', category: 'oyun', emoji: '🖼️', title: 'Çini Çırağı', description: 'Gizli Çini’de ilk gizli resmi buldun.', earned: (c) => ciniDone(c) >= 1 },
+  { id: 'cini-12', category: 'oyun', emoji: '🔲', title: 'Desen Avcısı', description: 'Gizli Çini’de 12 resim buldun.', earned: (c) => ciniDone(c) >= 12 },
+  { id: 'cini-temiz', category: 'oyun', emoji: '🖌️', title: 'Ustalıklı Fırça', description: 'Gizli Çini’de 10 resmi hiç ipucu almadan buldun.', earned: (c) => ciniClean(c) >= 10 },
+  { id: 'sudoku-1', category: 'oyun', emoji: '🌱', title: 'Bahçıvan Çırağı', description: 'Lale Sudoku’da ilk bahçeni tamamladın.', earned: (c) => sudokuDone(c) >= 1 },
+  { id: 'sudoku-10', category: 'oyun', emoji: '🌼', title: 'Çiçek Bahçesi', description: 'Lale Sudoku’da 10 bahçe tamamladın.', earned: (c) => sudokuDone(c) >= 10 },
+  { id: 'sudoku-30', category: 'oyun', emoji: '🌺', title: 'Sudoku Bahçıvanı', description: 'Lale Sudoku’nun 30 bahçesinin hepsini tamamladın.', earned: (c) => sudokuDone(c) >= 30 },
+  { id: 'sudoku-temiz', category: 'oyun', emoji: '🌸', title: 'Kendi Bahçem', description: 'Lale Sudoku’da 10 bahçeyi hiç ipucu almadan tamamladın.', earned: (c) => sudokuClean(c) >= 10 },
+  ...CHESS_PLAY_BADGES,
+  ...TARIH,
+  { id: 'tarih-cumhuriyet', category: 'tarih', emoji: '🎈', title: 'Cumhuriyet Çocuğu', description: 'Türkiye Cumhuriyeti 29 Ekim 1923’te ilan edildi; Atatürk 23 Nisan’ı çocuklara armağan etti. Türk Devletleri rozetlerinin hepsini topladın!', earned: (c) => TARIH.every((b) => b.earned(c)) },
   { id: 'kahraman-takimi', category: 'kahraman', emoji: '🤝', title: 'Kahraman Takımı', description: 'Bütün kahramanların gücünü en az bir kez kullandın.', earned: (c) => ALL_HERO_IDS.every((h) => powers(c, h) >= 1) },
 ];

@@ -1,8 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { lettersUpTo } from '../data/mebCurriculum';
-import { BADGES, DEFAULT_BILSEM, DEFAULT_EXTRA, S12_IDS, S3_IDS, type BadgeDef, type BilsemProgress, type ExtraProgress, type ProgressCounters } from '../data/badges';
+import { BADGES, CHESS_PLAY_LEVELS, DEFAULT_BILSEM, DEFAULT_EXTRA, S12_IDS, S3_IDS, type BadgeDef, type ChessPlayStats, type BilsemProgress, type ExtraProgress, type ProgressCounters } from '../data/badges';
 import { practiceStars } from '../lib/bilsem';
 import { s3Gain, s3LearnGain } from '../lib/s3Gain';
+
+const count = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
+/** Satranç maç sayaçları: negatif, kesirli ya da bozuk değerler 0 olur */
+function sanitizeChessPlay(v: unknown): ChessPlayStats {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<Record<keyof ChessPlayStats, unknown>>;
+  const w = Array.isArray(o.wins) ? o.wins : [];
+  return { wins: Array.from({ length: CHESS_PLAY_LEVELS }, (_, i) => count(w[i])), draws: count(o.draws), losses: count(o.losses) };
+}
 
 /** Kayıttaki BİLSEM ilerlemesini güvenli hâle getir (eski/bozuk kayıtlar için) */
 function sanitizeBilsem(b: Partial<BilsemProgress> | undefined): BilsemProgress {
@@ -179,6 +187,9 @@ function load(): PersistedState {
       simit: Array.isArray(x?.simit) ? x.simit.map((v: unknown) => Math.max(0, Math.min(3, Number(v) || 0))) : [],
       kilim: Array.isArray(x?.kilim) ? x.kilim.map((v: unknown) => Math.max(0, Math.min(2, Number(v) || 0))) : [],
       lokum: Array.isArray(x?.lokum) ? x.lokum.map((v: unknown) => Math.max(0, Math.min(2, Number(v) || 0))) : [],
+      cini: Array.isArray(x?.cini) ? x.cini.map((v: unknown) => Math.max(0, Math.min(2, Number(v) || 0))) : [],
+      sudoku: Array.isArray(x?.sudoku) ? x.sudoku.map((v: unknown) => Math.max(0, Math.min(2, Number(v) || 0))) : [],
+      chessPlay: sanitizeChessPlay(x?.chessPlay),
     };
     const d = parsed.progress?.daily;
     const daily: DailyState =
@@ -310,6 +321,12 @@ interface AppContextValue {
   completeSimit: (level: number, stars: number) => number;
   /** Kilim Atölyesi seviyesi: ilk bitiş +2 ⭐, ilk ipucusuz bitiş +1 ⭐ */
   completeKilim: (level: number, clean: boolean) => number;
+  /** Gizli Çini seviyesi: ilk bitiş +2 ⭐, ilk ipucusuz bitiş +1 ⭐ */
+  completeCini: (level: number, clean: boolean) => number;
+  /** Lale Sudoku seviyesi: ilk bitiş +2 ⭐, ilk ipucusuz bitiş +1 ⭐ */
+  completeSudoku: (level: number, clean: boolean) => number;
+  /** Bilgisayarla satranç maçı bitti (level: 0 Çırak, 1 Kalfa, 2 Usta); kazanılan yıldızı döndürür */
+  finishChessGame: (level: number, result: 'win' | 'draw' | 'loss') => number;
   updateSettings: (patch: Partial<Settings>) => void;
   /** Etkinlik tamamlandı: yıldız ekler, sayaç artırır, seriyi ve rozetleri günceller */
   award: (stars: number, counter?: keyof ProgressCounters) => void;
@@ -654,7 +671,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /** Seviye dizisi tutan oyunlar için ortak kayıt: ilk bitiş +2, en yüksek sonuca ilk ulaşma +1 */
-  const levelResult = useCallback((key: 'simit' | 'kilim', level: number, result: number, top: number) => {
+  const levelResult = useCallback((key: 'simit' | 'kilim' | 'lokum' | 'cini' | 'sudoku', level: number, result: number, top: number) => {
     const prev = stateRef.current.progress.extra[key][level - 1] ?? 0;
     const gain = (prev === 0 ? 2 : 0) + (result >= top && prev < top ? 1 : 0);
     setState((s) => {
@@ -668,6 +685,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   const completeSimit = useCallback((level: number, stars: number) => levelResult('simit', level, stars, 3), [levelResult]);
   const completeKilim = useCallback((level: number, clean: boolean) => levelResult('kilim', level, clean ? 2 : 1, 2), [levelResult]);
+  const completeCini = useCallback((level: number, clean: boolean) => levelResult('cini', level, clean ? 2 : 1, 2), [levelResult]);
+  const completeSudoku = useCallback((level: number, clean: boolean) => levelResult('sudoku', level, clean ? 2 : 1, 2), [levelResult]);
+
+  /** Bilgisayarla satranç maçı bitti. Galibiyet: Çırak +3, Kalfa +6, Usta +10 ⭐; beraberlik +1 ⭐; yenilgi 0 */
+  const finishChessGame = useCallback((level: number, result: 'win' | 'draw' | 'loss') => {
+    const gain = result === 'win' ? ([3, 6, 10][level] ?? 3) : result === 'draw' ? 1 : 0;
+    setState((s) => {
+      const c = s.progress.extra.chessPlay;
+      const chessPlay: ChessPlayStats = {
+        wins: c.wins.map((w, i) => (result === 'win' && i === level ? w + 1 : w)),
+        draws: c.draws + (result === 'draw' ? 1 : 0),
+        losses: c.losses + (result === 'loss' ? 1 : 0),
+      };
+      const p = touchStreak(s.progress);
+      return { ...s, progress: withBadges({ ...p, stars: p.stars + gain, extra: { ...p.extra, chessPlay } }, s.settings) };
+    });
+    return gain;
+  }, []);
 
   const openDailyChest = useCallback(() => {
     const d = ensureDaily(stateRef.current.progress).daily;
@@ -717,6 +752,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       completeChessLesson,
       completeSimit,
       completeKilim,
+      completeCini,
+      completeSudoku,
+      finishChessGame,
       updateSettings,
       award,
       recordPractice,
@@ -732,7 +770,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rankUp,
       dismissRankUp: () => setRankUp(null),
     }),
-    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, completeCesme, completeSaklambac, completeLokum, completeBilsemPractice, completeBilsemExam, completeS3Exam, saveS3Draft, completeChessLesson, completeSimit, completeKilim, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, dismissBadges, rankUp],
+    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, completeCesme, completeSaklambac, completeLokum, completeBilsemPractice, completeBilsemExam, completeS3Exam, saveS3Draft, completeChessLesson, completeSimit, completeKilim, completeCini, completeSudoku, finishChessGame, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, dismissBadges, rankUp],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

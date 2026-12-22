@@ -12,7 +12,22 @@
  *    bir amblemi seçebilirsiniz.
  */
 
-export type EmblemKind = 'pusula' | 'iz' | 'kirlangic' | 'okcu' | 'mavi-ay' | 'drone' | 'zaman' | 'kalem' | 'lale' | 'yildiz';
+export type EmblemKind =
+  | 'pusula'
+  | 'iz'
+  | 'kirlangic'
+  | 'okcu'
+  | 'mavi-ay'
+  | 'drone'
+  | 'zaman'
+  | 'kalem'
+  | 'lale'
+  | 'yildiz'
+  | 'kervansaray'
+  | 'usturlap'
+  | 'kubbe'
+  | 'harita'
+  | 'cinar';
 
 export interface HeroRank {
   /** Kalıcı kimlik (değiştirmeyin; kutlama takibi için kullanılır) */
@@ -103,9 +118,50 @@ export const HERO_RANKS: HeroRank[] = [
     id: 'selcuklu-yildizi',
     minStars: 3000,
     title: 'Selçuklu Yıldızı',
-    description: 'Sekiz köşeli yıldız gibi her yönde parlıyorsun. OkuYaz’ın en büyük efsanesisin!',
+    description: 'Sekiz köşeli yıldız gibi her yönde parlıyorsun. Büyük Selçukluların yıldızı artık sende!',
     emblem: 'yildiz',
     colors: ['#0e7490', '#a5f3fc'],
+  },
+  // — Türk devletleri yolculuğu: 3000 yıldızdan sonra yolculuk sürüyor —
+  {
+    id: 'kervansaray-muhafizi',
+    minStars: 3800,
+    title: 'Kervansaray Muhafızı',
+    description: 'Anadolu Selçukluları yolların üstüne kervansaraylar yaptırdı. Sen de yolcuları koruyan bilge bir muhafızsın!',
+    emblem: 'kervansaray',
+    colors: ['#b45309', '#fed7aa'],
+  },
+  {
+    id: 'semerkant-gokbilimcisi',
+    minStars: 4700,
+    title: 'Semerkant Gökbilimcisi',
+    description: 'Timurlu hükümdarı Uluğ Bey, Semerkant’ta gökyüzünü inceleyen bir rasathane kurdu. Artık gözün yıldızlarda!',
+    emblem: 'usturlap',
+    colors: ['#1d4ed8', '#bfdbfe'],
+  },
+  {
+    id: 'babur-mimari',
+    minStars: 5700,
+    title: 'Babür Bahçe Mimarı',
+    description: 'Dünyanın en güzel yapılarından Tac Mahal, Babürlüler döneminde yapıldı. Kelimeleri bir sanat eseri gibi işliyorsun!',
+    emblem: 'kubbe',
+    colors: ['#7c3aed', '#ddd6fe'],
+  },
+  {
+    id: 'deniz-haritacisi',
+    minStars: 6800,
+    title: 'Piri Reis’in Haritacısı',
+    description: 'Osmanlı denizcisi Piri Reis, 1513’te ünlü dünya haritasını çizdi. Sen de bilginin haritasını çiziyorsun!',
+    emblem: 'harita',
+    colors: ['#0f766e', '#ccfbf1'],
+  },
+  {
+    id: 'osmanli-cinari',
+    minStars: 8000,
+    title: 'Osmanlı Çınarı',
+    description: 'Kökleri derinde, dalları gökyüzüne uzanan koca bir çınar gibisin. Kahraman Yolculuğu’nun zirvesine ulaştın!',
+    emblem: 'cinar',
+    colors: ['#15803d', '#bbf7d0'],
   },
 ];
 

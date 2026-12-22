@@ -5,7 +5,9 @@
  * parçalara bölünür; parçaların uçları yumak olur. Böylece her seviyenin en az bir çözümü vardır.
  */
 
-export const LEVEL_COUNT = 30;
+export const LEVEL_COUNT = 45;
+/** 31. kilimden sonrası "Usta Kilimleri": büyük tezgâh, uzun ve kıvrımlı ipler */
+export const MASTER_FROM = 31;
 export const YARN = ['#dc2626', '#2563eb', '#16a34a', '#eab308', '#9333ea', '#ea580c', '#db2777', '#0891b2', '#92400e'];
 export const YARN_NAMES = ['kırmızı', 'mavi', 'yeşil', 'sarı', 'mor', 'turuncu', 'pembe', 'turkuaz', 'kahverengi'];
 
@@ -24,8 +26,15 @@ export function configFor(level: number) {
   if (level <= 15) return { size: 6, colors: 5 };
   if (level <= 20) return { size: 7, colors: 6 };
   if (level <= 25) return { size: 7, colors: 7 };
-  return { size: 8, colors: 8 };
+  if (level <= 30) return { size: 8, colors: 8 };
+  // Usta Kilimleri: renk az, tezgâh büyük → her ip uzun ve dolambaçlı
+  if (level <= 35) return { size: 8, colors: 6 };
+  if (level <= 40) return { size: 9, colors: 7 };
+  return { size: 9, colors: 6 };
 }
+
+/** Bir ipin en az kaç kare olacağı: ustalık kilimlerinde kısa ip yok */
+const minLength = (level: number) => (level < MASTER_FROM ? 3 : level <= 35 ? 6 : 7);
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -78,8 +87,9 @@ export function makeLevel(level: number): KilimLevel {
   for (;;) {
     const path = randomHamiltonPath(size, r);
     // uzunluklar: her parça en az 3 kare; kalan kareler rastgele dağıtılır
-    const lens = Array(colors).fill(3);
-    for (let left = total - 3 * colors; left > 0; left--) lens[Math.floor(r() * colors)]++;
+    const min = minLength(level);
+    const lens = Array(colors).fill(min);
+    for (let left = total - min * colors; left > 0; left--) lens[Math.floor(r() * colors)]++;
     const solution: number[][] = [];
     let at = 0;
     for (const l of lens) {
@@ -88,6 +98,9 @@ export function makeLevel(level: number): KilimLevel {
     }
     // iki ucu yan yana olan (çok kolay) parça olmasın
     if (solution.some((s) => adjacent(s[0], s[s.length - 1], size))) continue;
+    // ustalık kilimlerinde uçlar birbirinden uzak olsun (kestirme yol kolay görünmesin)
+    const far = (s: number[]) => Math.abs(Math.floor(s[0] / size) - Math.floor(s[s.length - 1] / size)) + Math.abs((s[0] % size) - (s[s.length - 1] % size));
+    if (level >= MASTER_FROM && solution.filter((s) => far(s) <= 2).length > 1) continue;
     const lv = { level, size, ends: solution.map((s) => [s[0], s[s.length - 1]] as [number, number]), solution };
     cache.set(level, lv);
     return lv;

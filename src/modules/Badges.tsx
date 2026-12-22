@@ -73,6 +73,11 @@ export function Badges() {
                   {got}/{list.length}
                 </span>
               </h3>
+              {cat.id === 'tarih' && (
+                <p className="mb-2 rounded-2xl bg-rose-50 px-3 py-2 text-slate-600 ring-1 ring-rose-200">
+                  Her rozette bir Türk devletinden kısa bir bilgi var. Rozete dokunursan bilgi sesli okunur. Hepsini toplayınca Cumhuriyet Çocuğu rozeti senin.
+                </p>
+              )}
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {list.map((b) => {
                   const earned = progress.badges.includes(b.id);

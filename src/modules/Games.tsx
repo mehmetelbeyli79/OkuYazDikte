@@ -24,12 +24,19 @@ import { CesmeYolu } from './games/CesmeYolu';
 import { LokumcuDukkani } from './games/LokumcuDukkani';
 import { SimitArabasi } from './games/SimitArabasi';
 import { KilimAtolyesi } from './games/KilimAtolyesi';
+import { GizliCini } from './games/GizliCini';
+import { LaleSudoku } from './games/LaleSudoku';
 import { Saklambac } from './games/Saklambac';
+import { SIMIT_LEVELS } from '../data/simitLevels';
+import { LEVEL_COUNT as KILIM_COUNT } from '../lib/kilimPuzzle';
+import { LEVEL_COUNT as LOKUM_COUNT } from '../lib/lokumPuzzle';
+import { LEVEL_COUNT as CINI_COUNT } from '../lib/ciniPuzzle';
+import { LEVEL_COUNT as SUDOKU_COUNT } from '../lib/sudokuPuzzle';
 import { pick, shuffle, syllabify, trLower } from '../lib/turkish';
 import { availableWords } from '../lib/wordEngine';
 import type { WordItem } from '../data/mebCurriculum';
 
-type Game = GameId | 'bul' | 'hece' | 'cesme' | 'saklambac' | 'lokum' | 'simit' | 'kilim';
+type Game = GameId | 'bul' | 'hece' | 'cesme' | 'saklambac' | 'lokum' | 'simit' | 'kilim' | 'cini' | 'sudoku';
 const INSTRUCTION = 'Oyun Merkezine hoş geldin! Kahramanını seç, sonra bir oyun seç. Her oyunda on bölümlük bir macera haritası var. Bölümleri geçtikçe yıldız kazanırsın.';
 
 interface GameCard {
@@ -62,9 +69,21 @@ const GAMES: GameCard[] = [
   { id: 'lokum', title: 'Lokumcu Dükkânı', emoji: '🍬', desc: 'Lokumları çeşit çeşit kavanozlara diz!', bg: 'from-pink-400 to-rose-500', minSyl: 0, speech: 'Lokumcu Dükkânı. Karışan lokumları kavanozlara diz. Her kavanozda tek çeşit lokum olsun.' },
   { id: 'simit', title: 'Simit Arabası', emoji: '🥯', desc: 'Araçları kaydır, simit arabasına yol aç!', bg: 'from-red-500 to-orange-500', minSyl: 0, speech: 'Simit Arabası. Araçları kaydırarak kırmızı simit arabasını sokaktan çıkar.' },
   { id: 'kilim', title: 'Kilim Atölyesi', emoji: '🧶', desc: 'Yumakları iple birleştir, kilimi doku!', bg: 'from-rose-600 to-amber-600', minSyl: 0, speech: 'Kilim Atölyesi. Aynı renkteki yumakları iple birleştir, kilimde boş yer kalmasın.' },
+  { id: 'cini', title: 'Gizli Çini', emoji: '🖼️', desc: 'Sayılara göre boya, gizli resmi bul!', bg: 'from-sky-500 to-blue-700', minSyl: 0, speech: 'Gizli Çini. Sayılara bakarak kareleri boya, gizli resmi ortaya çıkar.' },
+  { id: 'sudoku', title: 'Lale Sudoku', emoji: '🌷', desc: 'Her çiçek her sırada bir kez!', bg: 'from-emerald-500 to-lime-600', minSyl: 0, speech: 'Lale Sudoku. Her satırda, sütunda ve bölmede her çiçek bir kez olsun.' },
   { id: 'bul', title: 'Dinle ve Bul', emoji: '👂', desc: 'Duyduğun kelimeye dokun.', bg: 'from-teal-400 to-emerald-500', minSyl: 1, speech: 'Dinle ve Bul. Duyduğun kelimeye dokun.' },
   { id: 'hece', title: 'Heceleri Birleştir', emoji: '🧱', desc: 'Heceleri dizip kelimeyi kur.', bg: 'from-amber-400 to-yellow-500', minSyl: 2, speech: 'Heceleri Birleştir. Heceleri sırayla dizerek kelimeyi kur.' },
 ];
+
+/** Seviyeli bulmacalar: kartta gösterilen simge ve seviye sayısı */
+type PuzzleId = 'simit' | 'kilim' | 'lokum' | 'cini' | 'sudoku';
+const PUZZLES: Record<PuzzleId, [string, number]> = {
+  simit: ['🏁', SIMIT_LEVELS.length],
+  kilim: ['🟥', KILIM_COUNT],
+  lokum: ['🫙', LOKUM_COUNT],
+  cini: ['🖼️', CINI_COUNT],
+  sudoku: ['🌷', SUDOKU_COUNT],
+};
 
 const STAGE_GAMES: Game[] = ['araba', 'balon', 'roket', 'drone', 'tren', 'sifre', 'av', 'ikiz'];
 
@@ -116,6 +135,10 @@ export function Games() {
           <SimitArabasi onExit={exit} />
         ) : game === 'kilim' ? (
           <KilimAtolyesi onExit={exit} />
+        ) : game === 'cini' ? (
+          <GizliCini onExit={exit} />
+        ) : game === 'sudoku' ? (
+          <LaleSudoku onExit={exit} />
         ) : game === 'bul' || game === 'hece' ? (
           <>
             <button onClick={exit} className="btn-secondary !px-3 !py-2 !text-base">
@@ -148,27 +171,21 @@ export function Games() {
                   >
                     {STAGE_GAMES.includes(g.id) && <MapBadge game={g.id as GameId} />}
                     {g.id === 'saklambac' && (
-                      <span className="absolute inset-x-2 top-2 flex justify-between text-xs font-bold">
+                      <span className="absolute inset-x-2 top-2 z-10 flex justify-between text-xs font-bold">
                         <span className="rounded-full bg-white/90 px-2 py-0.5 text-orange-700">🏠 {progress.extra.saklambac.filter((v) => v > 0).length}/20</span>
                         <span className="rounded-full bg-white/90 px-2 py-0.5 text-sky-700">😌 Rahatla</span>
                       </span>
                     )}
-                    {(g.id === 'simit' || g.id === 'kilim') && (
-                      <span className="absolute inset-x-2 top-2 flex justify-between text-xs font-bold">
-                        <span className="rounded-full bg-white/90 px-2 py-0.5 text-rose-800">
-                          {g.id === 'simit' ? '🏁' : '🟥'} {progress.extra[g.id].filter((v) => v > 0).length}/30
+                    {g.id in PUZZLES && (
+                      <span className="absolute inset-x-2 top-2 z-10 flex justify-between text-xs font-bold">
+                        <span className="rounded-full bg-white/90 px-2 py-0.5 text-rose-800" data-puzzle-count={g.id}>
+                          {PUZZLES[g.id as PuzzleId][0]} {progress.extra[g.id as PuzzleId].filter((v) => v > 0).length}/{PUZZLES[g.id as PuzzleId][1]}
                         </span>
                         <span className="rounded-full bg-white/90 px-2 py-0.5 text-sky-700">🧩 Bulmaca</span>
                       </span>
                     )}
-                    {g.id === 'lokum' && (
-                      <span className="absolute inset-x-2 top-2 flex justify-between text-xs font-bold">
-                        <span className="rounded-full bg-white/90 px-2 py-0.5 text-rose-700">🫙 {progress.extra.lokum.filter((v) => v > 0).length}/30</span>
-                        <span className="rounded-full bg-white/90 px-2 py-0.5 text-sky-700">🧩 Bulmaca</span>
-                      </span>
-                    )}
                     {g.id === 'cesme' && (
-                      <span className="absolute inset-x-2 top-2 flex justify-between text-xs font-bold">
+                      <span className="absolute inset-x-2 top-2 z-10 flex justify-between text-xs font-bold">
                         <span className="rounded-full bg-white/90 px-2 py-0.5 text-emerald-700">🌷 {progress.extra.cesmeLevel}/30</span>
                         <span className="rounded-full bg-white/90 px-2 py-0.5 text-sky-700">😌 Rahatla</span>
                       </span>
@@ -192,7 +209,7 @@ export function Games() {
 function MapBadge({ game }: { game: GameId }) {
   const { stage, stars } = useGameMapSummary(game);
   return (
-    <span className="absolute inset-x-2 top-2 flex justify-between gap-1 text-xs font-bold">
+    <span className="absolute inset-x-2 top-2 z-10 flex justify-between gap-1 text-xs font-bold">
       <span className="rounded-full bg-white/90 px-2 py-0.5 text-slate-700">🗺️ {stage}/{STAGE_COUNT}</span>
       <span className="rounded-full bg-white/90 px-2 py-0.5 text-amber-600">⭐ {stars}/{STAGE_COUNT * 3}</span>
     </span>

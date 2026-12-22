@@ -2,6 +2,7 @@ import confetti from 'canvas-confetti';
 import { ArrowLeft, Lock, Play, Volume2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChessBoard, PieceSvg, type SquareMark } from '../components/ChessBoard';
+import { ChessPlay } from './ChessPlay';
 import { TopBar } from '../components/TopBar';
 import { useApp } from '../context/AppContext';
 import { CHESS_LESSONS, type ChessEx, type ChessLesson } from '../data/chessLessons';
@@ -19,21 +20,29 @@ const INTRO = 'Satranç Okulu. Satrancı sıfırdan öğreniyoruz! Önce tahtay�
 
 export function ChessSchool() {
   const [lesson, setLesson] = useState<ChessLesson | null>(null);
+  const [play, setPlay] = useState(false);
   useSpeakOnMount(INTRO);
   return (
     <>
       <TopBar title="Satranç Okulu" emoji="♟️" instruction={INTRO} color="#0f766e" />
       <div className="page space-y-4" data-chess>
-        {lesson ? <LessonView key={lesson.id} lesson={lesson} onExit={() => setLesson(null)} onNext={(l) => setLesson(l)} /> : <LessonMap onPick={setLesson} />}
+        {play ? (
+          <ChessPlay onExit={() => setPlay(false)} />
+        ) : lesson ? (
+          <LessonView key={lesson.id} lesson={lesson} onExit={() => setLesson(null)} onNext={(l) => setLesson(l)} />
+        ) : (
+          <LessonMap onPick={setLesson} onPlay={() => setPlay(true)} />
+        )}
       </div>
     </>
   );
 }
 
 // ------------------------------------------------------------------ DERS HARİTASI
-function LessonMap({ onPick }: { onPick: (l: ChessLesson) => void }) {
+function LessonMap({ onPick, onPlay }: { onPick: (l: ChessLesson) => void; onPlay: () => void }) {
   const { progress } = useApp();
   const done = progress.extra.chess;
+  const wins = progress.extra.chessPlay.wins.reduce((a, b) => a + b, 0);
   const passed = CHESS_LESSONS.filter((l) => (done[l.id] ?? 0) > 0).length;
   return (
     <>
@@ -61,6 +70,26 @@ function LessonMap({ onPick }: { onPick: (l: ChessLesson) => void }) {
           </div>
         </div>
       </section>
+
+      <button
+        onClick={() => {
+          sfx.click();
+          onPlay();
+        }}
+        data-chess-play-entry
+        className="flex w-full items-center gap-4 rounded-[1.75rem] bg-gradient-to-br from-amber-500 to-orange-700 p-4 text-left text-white shadow-lg transition active:scale-[0.98]"
+      >
+        <span className="flex shrink-0 gap-0.5 rounded-2xl bg-white/20 p-2 ring-2 ring-white/40">
+          <PieceSvg t="vezir" c="w" className="h-12 w-12" />
+          <PieceSvg t="vezir" c="b" className="h-12 w-12" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-2xl font-bold">🎮 Bilgisayarla Oyna</span>
+          <span className="block text-sm font-bold text-white/90">Öğrendiklerini gerçek bir oyunda dene: Çırak, Kalfa ve Usta rakipler.</span>
+          <span className="mt-1 inline-block rounded-full bg-white/25 px-2 py-0.5 text-xs font-bold">🏆 {wins} galibiyet</span>
+        </span>
+        <Play className="shrink-0" size={30} />
+      </button>
 
       <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {CHESS_LESSONS.map((l, i) => {

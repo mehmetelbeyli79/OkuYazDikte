@@ -151,6 +151,93 @@ function Symbol({ kind, ink, accent }: { kind: EmblemKind; ink: string; accent: 
           <circle cx="50" cy="50" r="4" fill={ink} />
         </g>
       );
+    case 'kervansaray':
+      // Selçuklu taç kapısı: sivri kemer, mukarnas dişleri, geçme süsleme
+      return (
+        <g>
+          <rect x="28" y="26" width="44" height="50" rx="2" fill={accent} stroke={ink} strokeWidth="3" />
+          <rect x="32" y="30" width="36" height="42" fill="none" stroke={ink} strokeWidth="1.5" strokeDasharray="3 2" />
+          <path d="M39 76 V52 C39 44 44 39 50 35 C56 39 61 44 61 52 V76 Z" fill="#fff" stroke={ink} strokeWidth="2.5" />
+          <path d="M43 76 V55 C43 50 46 46 50 43 C54 46 57 50 57 55 V76 Z" fill={ink} />
+          {[40, 45, 50, 55, 60].map((x) => (
+            <path key={x} d={`M${x - 2.5} 30 L${x} 34 L${x + 2.5} 30`} fill="none" stroke={ink} strokeWidth="1.5" />
+          ))}
+          <path d="M24 76 H76" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />
+        </g>
+      );
+    case 'usturlap':
+      // Usturlap: halka, gök ağı ve gösterge kolu
+      return (
+        <g>
+          <circle cx="50" cy="20" r="4" fill="none" stroke={ink} strokeWidth="2.5" />
+          <circle cx="50" cy="50" r="25" fill={accent} stroke={ink} strokeWidth="3" />
+          <circle cx="50" cy="50" r="18" fill="#fff" fillOpacity="0.85" stroke={ink} strokeWidth="1.6" />
+          <ellipse cx="50" cy="54" rx="18" ry="9" fill="none" stroke={ink} strokeWidth="1.4" />
+          <path d="M32 50 H68 M50 32 V68" stroke={ink} strokeWidth="1.2" />
+          {Array.from({ length: 12 }, (_, i) => (
+            <rect key={i} x="49.2" y="25.5" width="1.6" height="4" fill={ink} transform={`rotate(${i * 30} 50 50)`} />
+          ))}
+          <path d="M34 62 L66 38" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />
+          <circle cx="50" cy="50" r="3.5" fill={ink} />
+          <path d="M62 33 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2 z" fill="#facc15" />
+        </g>
+      );
+    case 'kubbe':
+      // Soğan kubbeli yapı ve iki ince minare
+      return (
+        <g>
+          <path d="M28 76 V40 M72 76 V40" stroke={ink} strokeWidth="4" strokeLinecap="round" />
+          <path d="M25.5 40 L28 32 L30.5 40 Z M69.5 40 L72 32 L74.5 40 Z" fill={ink} />
+          <path d="M50 24 C58 32 66 36 64 46 H36 C34 36 42 32 50 24 Z" fill="#fff" stroke={ink} strokeWidth="2.5" />
+          <path d="M50 24 V18" stroke={ink} strokeWidth="2" />
+          <circle cx="50" cy="17" r="2" fill={accent} />
+          <rect x="34" y="46" width="32" height="30" fill={accent} stroke={ink} strokeWidth="2.5" />
+          <path d="M44 76 V62 C44 58 47 55 50 53 C53 55 56 58 56 62 V76 Z" fill={ink} />
+          <path d="M22 76 H78" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />
+        </g>
+      );
+    case 'harita':
+      // Kıyılı eski harita parşömeni ve pusula gülü
+      return (
+        <g>
+          <path d="M24 30 C34 26 40 34 50 30 C60 26 66 34 76 30 V72 C66 76 60 68 50 72 C40 76 34 68 24 72 Z" fill="#fef3c7" stroke={ink} strokeWidth="2.5" />
+          <path d="M30 40 C36 36 40 46 46 42 C48 50 40 56 34 54 C30 50 28 46 30 40 Z" fill={accent} />
+          <path d="M58 54 C62 50 70 52 70 58 C68 64 60 66 56 62 Z" fill={accent} />
+          <path d="M30 64 C40 60 46 66 54 62" fill="none" stroke={ink} strokeWidth="1.4" strokeDasharray="3 2.5" />
+          <g transform="translate(62 41)">
+            <circle r="7" fill="#fff" stroke={ink} strokeWidth="1.5" />
+            <path d="M0 -7 L2 0 L0 7 L-2 0 Z" fill={ink} />
+            <path d="M-7 0 L0 -2 L7 0 L0 2 Z" fill={ink} opacity="0.6" />
+          </g>
+        </g>
+      );
+    case 'cinar':
+      // Ulu çınar: geniş tepe, kalın gövde ve yayılan kökler
+      return (
+        <g>
+          <path d="M45 78 C46 70 46 62 44 56 L56 56 C54 62 54 70 55 78 Z" fill="#92400e" stroke={ink} strokeWidth="2" />
+          <path d="M36 80 C40 76 44 76 46 74 M64 80 C60 76 56 76 54 74 M50 80 V75" fill="none" stroke="#92400e" strokeWidth="3" strokeLinecap="round" />
+          <path d="M44 58 L36 50 M56 58 L64 48 M50 58 V46" stroke="#92400e" strokeWidth="3" strokeLinecap="round" />
+          {[
+            [50, 34, 15],
+            [34, 42, 12],
+            [66, 42, 12],
+            [40, 28, 10],
+            [60, 28, 10],
+            [50, 48, 11],
+          ].map(([x, y, r], i) => (
+            <circle key={i} cx={x} cy={y} r={r} fill={i % 2 ? '#22c55e' : '#16a34a'} stroke={ink} strokeWidth="2" />
+          ))}
+          {[
+            [44, 32],
+            [58, 38],
+            [36, 44],
+            [64, 30],
+          ].map(([x, y], i) => (
+            <path key={i} d={`M${x} ${y - 4} l3 3 -1 4 -4 0 -1 -4 z`} fill={accent} opacity="0.85" />
+          ))}
+        </g>
+      );
   }
 }
 

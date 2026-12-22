@@ -2,7 +2,21 @@ import confetti from 'canvas-confetti';
 import { ArrowLeft, Lightbulb, Map as MapIcon, RotateCcw, Undo2, Volume2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { CAPACITY, FLAVORS, LEVEL_COUNT, MYSTERY_FROM, applyMove, configFor, hintFor, isComplete, isWon, makeLevel, moveCount, type Jars } from '../../lib/lokumPuzzle';
+import {
+  CAPACITY,
+  FLAVORS,
+  LEVEL_COUNT,
+  MASTER_FROM,
+  MYSTERY_FROM,
+  applyMove,
+  configFor,
+  hintFor,
+  isComplete,
+  isWon,
+  makeLevel,
+  moveCount,
+  type Jars,
+} from '../../lib/lokumPuzzle';
 import { sfx } from '../../lib/sfx';
 import { speak } from '../../lib/speech';
 
@@ -35,8 +49,7 @@ export function LokumcuDukkani({ onExit }: { onExit: () => void }) {
     return () => clearTimeout(t);
   }, []);
 
-  if (level)
-    return <Shop key={level} level={level} onMap={() => setLevel(null)} onNext={() => setLevel(level < LEVEL_COUNT ? level + 1 : null)} />;
+  if (level) return <Shop key={level} level={level} onMap={() => setLevel(null)} onNext={() => setLevel(level < LEVEL_COUNT ? level + 1 : null)} />;
 
   return (
     <div className="space-y-4" data-lokum-map>
@@ -54,41 +67,64 @@ export function LokumcuDukkani({ onExit }: { onExit: () => void }) {
       </div>
       <Awning />
       <p className="rounded-2xl bg-white/80 px-4 py-2 text-center text-slate-600">
-        Karışan lokumları çeşit çeşit kavanozlara diz. Her yeni seviye <b>+2 ⭐</b>, ipucusuz bitirirsen <b>+1 ⭐</b> daha. {MYSTERY_FROM}. seviyeden sonra{' '}
-        <b>gizemli kutular</b> seni bekliyor!
+        Karışan lokumları çeşit çeşit kavanozlara diz. Her yeni seviye <b>+2 ⭐</b>, ipucusuz bitirirsen <b>+1 ⭐</b> daha. {MYSTERY_FROM}. seviyeden sonra <b>gizemli kutular</b>{' '}
+        seni bekliyor!
       </p>
-      <div className="grid grid-cols-3 gap-3 rounded-[2rem] bg-gradient-to-b from-rose-100 via-amber-50 to-pink-100 p-4 shadow-inner ring-2 ring-rose-200 sm:grid-cols-5 lg:grid-cols-6">
-        {Array.from({ length: LEVEL_COUNT }, (_, i) => i + 1).map((l) => {
-          const r = results[l - 1] ?? 0;
-          const open = l <= firstOpen || r > 0;
-          const next = !r && open;
-          const cfg = configFor(l);
-          return (
-            <button
-              key={l}
-              data-level={l}
-              disabled={!open}
-              onClick={() => {
-                sfx.click();
-                setLevel(l);
-              }}
-              className={`relative flex aspect-square flex-col items-center justify-center rounded-3xl text-center font-bold transition active:scale-95 ${
-                r
-                  ? 'bg-gradient-to-b from-pink-300 to-rose-500 text-white shadow-[0_5px_0_#9f1239]'
-                  : next
-                    ? 'animate-pulse bg-gradient-to-b from-amber-300 to-orange-500 text-white shadow-[0_5px_0_#9a3412] ring-4 ring-white'
-                    : 'bg-white/70 text-slate-400'
-              }`}
-              aria-label={`Seviye ${l}${r ? ', bitti' : open ? '' : ', kilitli'}`}
-            >
-              {r >= 2 && <span className="absolute right-2 top-1 text-sm" aria-label="ipucusuz">🧠</span>}
-              <span className="text-3xl sm:text-4xl">{r ? '🍬' : open ? (cfg.mystery ? '🎁' : '🫙') : '🔒'}</span>
-              <span className="text-lg leading-none">{l}</span>
-              <span className={`text-xs ${r || next ? 'text-white/85' : ''}`}>{cfg.colors} çeşit</span>
-            </button>
-          );
-        })}
-      </div>
+      {(
+        [
+          [1, MASTER_FROM - 1],
+          [MASTER_FROM, LEVEL_COUNT],
+        ] as const
+      ).map(([from, to]) => (
+        <section key={from} className="space-y-2" data-lokum-section={from}>
+          {from === MASTER_FROM && (
+            <div className="rounded-2xl bg-gradient-to-r from-rose-700 to-amber-600 px-4 py-2 text-white shadow">
+              <h3 className="text-xl font-bold">🏆 Usta Dükkân</h3>
+              <p className="text-sm font-bold text-white/90">Burada yalnızca bir boş kavanoz var. Her hamleyi önceden düşün; sıkışırsan geri al!</p>
+            </div>
+          )}
+          <div
+            className={`grid grid-cols-3 gap-3 rounded-[2rem] p-4 shadow-inner ring-2 sm:grid-cols-5 lg:grid-cols-6 ${from === MASTER_FROM ? 'bg-gradient-to-b from-amber-100 via-rose-100 to-amber-200 ring-amber-300' : 'bg-gradient-to-b from-rose-100 via-amber-50 to-pink-100 ring-rose-200'}`}
+          >
+            {Array.from({ length: to - from + 1 }, (_, i) => from + i).map((l) => {
+              const r = results[l - 1] ?? 0;
+              const open = l <= firstOpen || r > 0;
+              const next = !r && open;
+              const cfg = configFor(l);
+              return (
+                <button
+                  key={l}
+                  data-level={l}
+                  disabled={!open}
+                  onClick={() => {
+                    sfx.click();
+                    setLevel(l);
+                  }}
+                  className={`relative flex aspect-square flex-col items-center justify-center rounded-3xl text-center font-bold transition active:scale-95 ${
+                    r
+                      ? 'bg-gradient-to-b from-pink-300 to-rose-500 text-white shadow-[0_5px_0_#9f1239]'
+                      : next
+                        ? 'animate-pulse bg-gradient-to-b from-amber-300 to-orange-500 text-white shadow-[0_5px_0_#9a3412] ring-4 ring-white'
+                        : 'bg-white/70 text-slate-400'
+                  }`}
+                  aria-label={`Seviye ${l}${r ? ', bitti' : open ? '' : ', kilitli'}`}
+                >
+                  {r >= 2 && (
+                    <span className="absolute right-2 top-1 text-sm" aria-label="ipucusuz">
+                      🧠
+                    </span>
+                  )}
+                  <span className="text-3xl sm:text-4xl">{r ? '🍬' : open ? (cfg.mystery ? '🎁' : '🫙') : '🔒'}</span>
+                  <span className="text-lg leading-none">{l}</span>
+                  <span className={`text-xs ${r || next ? 'text-white/85' : ''}`}>
+                    {cfg.colors} çeşit{cfg.empty === 1 ? ' · 1 boş' : ''}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
@@ -96,10 +132,7 @@ export function LokumcuDukkani({ onExit }: { onExit: () => void }) {
 function Shop({ level, onMap, onNext }: { level: number; onMap: () => void; onNext: () => void }) {
   const { completeLokum } = useApp();
   const lv = useMemo(() => makeLevel(level), [level]);
-  const initial = useMemo<Snap>(
-    () => ({ jars: lv.jars, hidden: lv.jars.map((j) => j.map((_, i) => i < Math.min(lv.hiddenDepth, j.length - 1))) }),
-    [lv],
-  );
+  const initial = useMemo<Snap>(() => ({ jars: lv.jars, hidden: lv.jars.map((j) => j.map((_, i) => i < Math.min(lv.hiddenDepth, j.length - 1))) }), [lv]);
   const [snap, setSnap] = useState<Snap>(initial);
   const [history, setHistory] = useState<Snap[]>([]);
   const [sel, setSel] = useState<number | null>(null);
@@ -228,7 +261,7 @@ function Shop({ level, onMap, onNext }: { level: number; onMap: () => void; onNe
         <button onClick={onMap} className="btn-secondary !px-3 !py-2 !text-base">
           <MapIcon size={20} /> Seviyeler
         </button>
-        <h2 className="flex-1 text-2xl font-bold text-rose-800">🍬 Seviye {level}</h2>
+        <h2 className="flex-1 whitespace-nowrap text-2xl font-bold text-rose-800">🍬 Seviye {level}</h2>
         <span className="rounded-full bg-white px-3 py-1 font-bold text-rose-700 shadow" aria-label="Hazır kavanoz">
           🫙 {doneJars}/{lv.colors}
         </span>
@@ -239,16 +272,7 @@ function Shop({ level, onMap, onNext }: { level: number; onMap: () => void; onNe
         <Awning small />
         <div className="mt-3 flex flex-wrap justify-center gap-x-2 gap-y-4 sm:gap-x-4">
           {jars.map((j, i) => (
-            <Jar
-              key={i}
-              index={i}
-              pieces={j}
-              hidden={hidden[i]}
-              selected={sel === i}
-              target={glow?.[1] === i}
-              shake={shake === i}
-              onTap={() => tap(i)}
-            />
+            <Jar key={i} index={i} pieces={j} hidden={hidden[i]} selected={sel === i} target={glow?.[1] === i} shake={shake === i} onTap={() => tap(i)} />
           ))}
         </div>
       </div>
@@ -352,7 +376,11 @@ function Jar({
         ))}
         {/* cam parıltısı */}
         <span className="pointer-events-none absolute left-1.5 top-3 h-[70%] w-1.5 rounded-full bg-white/50" aria-hidden />
-        {complete && <span className="pointer-events-none absolute -top-2 right-0 animate-bounce text-xl" aria-hidden>✨</span>}
+        {complete && (
+          <span className="pointer-events-none absolute -top-2 right-0 animate-bounce text-xl" aria-hidden>
+            ✨
+          </span>
+        )}
       </div>
       {/* raf */}
       <div className="mt-1 h-2 w-[120%] rounded-full bg-amber-500/80" aria-hidden />
@@ -375,7 +403,10 @@ function Piece({ flavor, hidden, lifted }: { flavor: number; hidden: boolean; li
   return (
     <div
       className={`relative grid aspect-square w-full place-items-center rounded-xl text-lg shadow-[inset_0_-5px_0_rgba(0,0,0,0.15)] transition-transform duration-200 sm:text-2xl ${lifted ? '-translate-y-2 scale-105' : ''}`}
-      style={{ background: `radial-gradient(circle at 30% 25%, #fff 0 6%, transparent 7%), linear-gradient(160deg, ${f.colors[0]}, ${f.colors[1]})`, border: `2px solid ${f.colors[1]}` }}
+      style={{
+        background: `radial-gradient(circle at 30% 25%, #fff 0 6%, transparent 7%), linear-gradient(160deg, ${f.colors[0]}, ${f.colors[1]})`,
+        border: `2px solid ${f.colors[1]}`,
+      }}
       data-piece={flavor}
       title={f.name}
     >

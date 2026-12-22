@@ -2,7 +2,7 @@ import confetti from 'canvas-confetti';
 import { ArrowLeft, Lightbulb, Map as MapIcon, RotateCcw, Volume2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { LEVEL_COUNT, YARN, adjacent, configFor, isComplete, isWon, makeLevel, type Paths } from '../../lib/kilimPuzzle';
+import { LEVEL_COUNT, MASTER_FROM, YARN, adjacent, configFor, isComplete, isWon, makeLevel, type Paths } from '../../lib/kilimPuzzle';
 import { sfx } from '../../lib/sfx';
 import { speak } from '../../lib/speech';
 
@@ -11,9 +11,14 @@ import { speak } from '../../lib/speech';
  * Aynı renkteki iki yumağı parmağınla iple birleştir; ipler kesişmesin, bütün kilim dolsun.
  */
 
-const INTRO =
-  'Kilim Atölyesi. Aynı renkteki iki yumağı parmağınla iple birleştir. İpler birbirini kesemez. Bütün kareler dolunca kilimin dokunmuş olur!';
+const INTRO = 'Kilim Atölyesi. Aynı renkteki iki yumağı parmağınla iple birleştir. İpler birbirini kesemez. Bütün kareler dolunca kilimin dokunmuş olur!';
 const HINTS = 3;
+/** Haritadaki bölümler: [ilk, son, başlık, not] */
+const SECTIONS: [number, number, string, string][] = [
+  [1, MASTER_FROM - 1, '', ''],
+  [MASTER_FROM, LEVEL_COUNT, '🏆 Usta Kilimleri', 'Büyük tezgâh, uzun ve dolambaçlı ipler. Her kilimde 2 ipucu var.'],
+];
+const hintsFor = (level: number) => (level >= MASTER_FROM ? 2 : HINTS);
 
 export function KilimAtolyesi({ onExit }: { onExit: () => void }) {
   const { progress } = useApp();
@@ -46,42 +51,55 @@ export function KilimAtolyesi({ onExit }: { onExit: () => void }) {
       <p className="rounded-2xl bg-white/80 px-4 py-2 text-center text-slate-600">
         Aynı renk yumakları birleştir, kilimde boş kare kalmasın. Her yeni kilim <b>+2 ⭐</b>, ipucusuz bitirirsen <b>+1 ⭐</b> daha.
       </p>
-      <div
-        className="grid grid-cols-3 gap-3 rounded-[2rem] p-4 shadow-inner ring-4 ring-rose-300 sm:grid-cols-5 lg:grid-cols-6"
-        style={{ background: 'repeating-linear-gradient(45deg,#fff7ed 0 14px,#ffe4e6 14px 28px)' }}
-      >
-        {Array.from({ length: LEVEL_COUNT }, (_, i) => i + 1).map((l) => {
-          const r = results[l - 1] ?? 0;
-          const open = l <= firstOpen || r > 0;
-          const cfg = configFor(l);
-          return (
-            <button
-              key={l}
-              data-level={l}
-              disabled={!open}
-              onClick={() => {
-                sfx.click();
-                setLevel(l);
-              }}
-              className={`relative flex aspect-square flex-col items-center justify-center rounded-3xl text-center font-bold transition active:scale-95 ${
-                r
-                  ? 'bg-gradient-to-b from-rose-500 to-rose-800 text-white shadow-[0_5px_0_#4c0519]'
-                  : open
-                    ? 'animate-pulse bg-gradient-to-b from-amber-300 to-orange-500 text-white shadow-[0_5px_0_#9a3412] ring-4 ring-white'
-                    : 'bg-white/80 text-slate-400'
-              }`}
-              aria-label={`Kilim ${l}${r ? ', bitti' : open ? '' : ', kilitli'}`}
-            >
-              {r >= 2 && <span className="absolute right-2 top-1 text-sm">🧠</span>}
-              <span className="text-3xl sm:text-4xl">{r ? '🟥' : open ? '🧶' : '🔒'}</span>
-              <span className="text-lg leading-none">{l}</span>
-              <span className={`text-xs ${r || open ? 'text-white/90' : ''}`}>
-                {cfg.size}×{cfg.size} · {cfg.colors} renk
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {SECTIONS.map(([from, to, title, note]) => (
+        <section key={from} className="space-y-2" data-kilim-section={from}>
+          {title && (
+            <div className="rounded-2xl bg-gradient-to-r from-rose-800 to-amber-700 px-4 py-2 text-white shadow">
+              <h3 className="text-xl font-bold">{title}</h3>
+              <p className="text-sm font-bold text-white/90">{note}</p>
+            </div>
+          )}
+          <div
+            className="grid grid-cols-3 gap-3 rounded-[2rem] p-4 shadow-inner ring-4 ring-rose-300 sm:grid-cols-5 lg:grid-cols-6"
+            style={{
+              background:
+                from >= MASTER_FROM ? 'repeating-linear-gradient(45deg,#fef3c7 0 14px,#fecaca 14px 28px)' : 'repeating-linear-gradient(45deg,#fff7ed 0 14px,#ffe4e6 14px 28px)',
+            }}
+          >
+            {Array.from({ length: to - from + 1 }, (_, i) => from + i).map((l) => {
+              const r = results[l - 1] ?? 0;
+              const open = l <= firstOpen || r > 0;
+              const cfg = configFor(l);
+              return (
+                <button
+                  key={l}
+                  data-level={l}
+                  disabled={!open}
+                  onClick={() => {
+                    sfx.click();
+                    setLevel(l);
+                  }}
+                  className={`relative flex aspect-square flex-col items-center justify-center rounded-3xl text-center font-bold transition active:scale-95 ${
+                    r
+                      ? 'bg-gradient-to-b from-rose-500 to-rose-800 text-white shadow-[0_5px_0_#4c0519]'
+                      : open
+                        ? 'animate-pulse bg-gradient-to-b from-amber-300 to-orange-500 text-white shadow-[0_5px_0_#9a3412] ring-4 ring-white'
+                        : 'bg-white/80 text-slate-400'
+                  }`}
+                  aria-label={`Kilim ${l}${r ? ', bitti' : open ? '' : ', kilitli'}`}
+                >
+                  {r >= 2 && <span className="absolute right-2 top-1 text-sm">🧠</span>}
+                  <span className="text-3xl sm:text-4xl">{r ? '🟥' : open ? '🧶' : '🔒'}</span>
+                  <span className="text-lg leading-none">{l}</span>
+                  <span className={`text-xs ${r || open ? 'text-white/90' : ''}`}>
+                    {cfg.size}×{cfg.size} · {cfg.colors} renk
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
@@ -93,7 +111,7 @@ function Loom({ level, onMap, onNext }: { level: number; onMap: () => void; onNe
   const empty = useMemo<Paths>(() => lv.ends.map(() => []), [lv]);
   const [paths, setPaths] = useState<Paths>(empty);
   const [active, setActive] = useState<number | null>(null);
-  const [hints, setHints] = useState(HINTS);
+  const [hints, setHints] = useState(hintsFor(level));
   const [usedHint, setUsedHint] = useState(false);
   const [won, setWon] = useState<{ gain: number } | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -120,7 +138,13 @@ function Loom({ level, onMap, onNext }: { level: number; onMap: () => void; onNe
       const gain = completeKilim(level, !usedHint);
       setWon({ gain });
       sfx.bloom();
-      void confetti({ particleCount: 110, spread: 110, origin: { y: 0.55 }, zIndex: 70, colors: YARN });
+      void confetti({
+        particleCount: 110,
+        spread: 110,
+        origin: { y: 0.55 },
+        zIndex: 70,
+        colors: YARN,
+      });
       void speak(gain ? `Kilim dokundu! ${gain} yıldız kazandın.` : 'Kilim yine çok güzel oldu!', { pitch: 1.1 });
     }, 400);
     return () => clearTimeout(t);
@@ -225,7 +249,7 @@ function Loom({ level, onMap, onNext }: { level: number; onMap: () => void; onNe
         <button onClick={onMap} className="btn-secondary !px-3 !py-2 !text-base">
           <MapIcon size={20} /> Kilimler
         </button>
-        <h2 className="flex-1 text-2xl font-bold text-rose-900">🧶 Kilim {level}</h2>
+        <h2 className="flex-1 whitespace-nowrap text-2xl font-bold text-rose-900">🧶 Kilim {level}</h2>
         <span className="rounded-full bg-white px-3 py-1 font-bold text-rose-800 shadow" data-connected>
           🔗 {connected}/{lv.ends.length}
         </span>
@@ -255,7 +279,9 @@ function Loom({ level, onMap, onNext }: { level: number; onMap: () => void; onNe
                   data-cell={s}
                   data-owner={o ?? ''}
                   className="border border-amber-200/70 transition-colors duration-200"
-                  style={{ background: o !== undefined ? `${YARN[o]}38` : undefined }}
+                  style={{
+                    background: o !== undefined ? `${YARN[o]}38` : undefined,
+                  }}
                 />
               );
             })}
@@ -282,7 +308,12 @@ function Loom({ level, onMap, onNext }: { level: number; onMap: () => void; onNe
                 return (
                   <g key={`${c}-${s}`}>
                     <circle cx={x} cy={y} r={r} fill={YARN[c]} stroke="#fff" strokeWidth={r * 0.18} />
-                    <path d={`M${x - r * 0.6} ${y - r * 0.2} Q${x} ${y - r * 0.9} ${x + r * 0.6} ${y - r * 0.2} M${x - r * 0.65} ${y + r * 0.25} Q${x} ${y - r * 0.4} ${x + r * 0.65} ${y + r * 0.25}`} fill="none" stroke="#ffffff99" strokeWidth={r * 0.14} />
+                    <path
+                      d={`M${x - r * 0.6} ${y - r * 0.2} Q${x} ${y - r * 0.9} ${x + r * 0.6} ${y - r * 0.2} M${x - r * 0.65} ${y + r * 0.25} Q${x} ${y - r * 0.4} ${x + r * 0.65} ${y + r * 0.25}`}
+                      fill="none"
+                      stroke="#ffffff99"
+                      strokeWidth={r * 0.14}
+                    />
                   </g>
                 );
               }),
@@ -299,7 +330,9 @@ function Loom({ level, onMap, onNext }: { level: number; onMap: () => void; onNe
           <RotateCcw size={20} /> Baştan
         </button>
       </div>
-      {connected === lv.ends.length && !solved && <p className="text-center text-lg font-bold text-rose-700">Bütün yumaklar bağlandı ama boş kareler var. İpleri boş karelerden geçir!</p>}
+      {connected === lv.ends.length && !solved && (
+        <p className="text-center text-lg font-bold text-rose-700">Bütün yumaklar bağlandı ama boş kareler var. İpleri boş karelerden geçir!</p>
+      )}
 
       {won && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-rose-950/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Kilim bitti">

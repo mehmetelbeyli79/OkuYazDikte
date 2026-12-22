@@ -6,7 +6,9 @@
  */
 
 export const CAPACITY = 4;
-export const LEVEL_COUNT = 30;
+export const LEVEL_COUNT = 45;
+/** 31. seviyeden sonrası "Usta Dükkân": yalnızca bir boş kavanoz */
+export const MASTER_FROM = 31;
 /** 21. seviyeden sonra alttaki lokumlar "?" gizemli kutuda başlar */
 export const MYSTERY_FROM = 21;
 
@@ -43,6 +45,12 @@ export interface LokumLevel {
 }
 
 export function configFor(level: number) {
+  if (level >= MASTER_FROM) {
+    // Usta Dükkân: tek boş kavanozla her hamle düşünülerek yapılmalı
+    const colors = level <= 35 ? 7 : level <= 40 ? 8 : level <= 43 ? 9 : 10;
+    const hiddenDepth = level <= 35 ? 0 : level <= 40 ? 1 : 2;
+    return { colors, empty: 1, mystery: hiddenDepth > 0, hiddenDepth };
+  }
   const colors = level <= 3 ? 3 : level <= 6 ? 4 : level <= 10 ? 5 : level <= 14 ? 6 : level <= 18 ? 7 : level <= 22 ? 8 : level <= 26 ? 9 : 10;
   const hiddenDepth = level < MYSTERY_FROM ? 0 : level <= 25 ? 1 : 2;
   return { colors, empty: 2, mystery: hiddenDepth > 0, hiddenDepth };
