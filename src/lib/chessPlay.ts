@@ -1,5 +1,5 @@
 /**
- * BİLGİSAYARLA SATRANÇ — tam kurallı küçük motor: rok, geçerken alma, terfi (vezire),
+ * BİLGİSAYARLA SATRANÇ — tam kurallı küçük motor: rok, geçerken alma, terfi (vezir, kale, fil ya da at),
  * şah, mat, pat ve beraberlikler (yetersiz taş, 50 hamle, üç kez aynı konum).
  * Kareler: 0 = a8 (sol üst), 63 = h1. Beyaz taşlar artı, siyah taşlar eksi sayıdır:
  * 1 piyon, 2 at, 3 fil, 4 kale, 5 vezir, 6 şah.
@@ -14,6 +14,8 @@ export const B = 3;
 export const R = 4;
 export const Q = 5;
 export const K = 6;
+/** Terfi seçenekleri (vezir önce) */
+export const PROMO_TYPES = [Q, R, B, N];
 
 export interface Pos {
   b: number[];
@@ -32,7 +34,8 @@ export interface Move {
   to: number;
   /** alınan taşın karesi (geçerken almada hedef kareden farklı), yoksa -1 */
   cap: number;
-  promo?: boolean;
+  /** terfide piyonun dönüştüğü taş türü (Q, R, B, N) */
+  promo?: number;
   /** rokta kalenin yolu */
   rook?: [number, number];
 }
@@ -126,15 +129,20 @@ function pseudo(p: Pos, capturesOnly = false): Move[] {
       const r1 = r0 + dir;
       if (r1 < 0 || r1 > 7) continue;
       const promo = r1 === 0 || r1 === 7;
+      // terfide dört seçenek; yalnız alma aramasında (sessizlik araması) sadece vezir
+      const pawnTo = (to: number, cap: number) => {
+        if (!promo) out.push({ from: s, to, cap });
+        else for (const pt of capturesOnly ? [Q] : PROMO_TYPES) out.push({ from: s, to, cap, promo: pt });
+      };
       if (!b[r1 * 8 + f0] && (!capturesOnly || promo)) {
-        out.push({ from: s, to: r1 * 8 + f0, cap: -1, promo });
+        pawnTo(r1 * 8 + f0, -1);
         const startRank = turn === 1 ? 6 : 1;
         if (r0 === startRank && !b[(r0 + 2 * dir) * 8 + f0] && !capturesOnly) out.push({ from: s, to: (r0 + 2 * dir) * 8 + f0, cap: -1 });
       }
       for (const df of [-1, 1]) {
         if (!onBoard(f0 + df, r1)) continue;
         const to = r1 * 8 + f0 + df;
-        if (b[to] * turn < 0) out.push({ from: s, to, cap: to, promo });
+        if (b[to] * turn < 0) pawnTo(to, to);
         else if (to === p.ep) out.push({ from: s, to, cap: r0 * 8 + f0 + df });
       }
     } else if (t === N) {
@@ -172,7 +180,7 @@ export function makeMove(p: Pos, m: Move): Pos {
   const b = p.b.slice();
   const v = b[m.from];
   if (m.cap >= 0) b[m.cap] = 0;
-  b[m.to] = m.promo ? p.turn * Q : v;
+  b[m.to] = m.promo ? p.turn * m.promo : v;
   b[m.from] = 0;
   if (m.rook) {
     b[m.rook[1]] = b[m.rook[0]];
@@ -233,7 +241,7 @@ export function evaluate(p: Pos): number {
 const MATE = 100000;
 const order = (p: Pos, ms: Move[]) =>
   ms
-    .map((m) => ({ m, k: (m.cap >= 0 ? 10 * VALUE[Math.abs(p.b[m.cap])] - VALUE[Math.abs(p.b[m.from])] : 0) + (m.promo ? 800 : 0) }))
+    .map((m) => ({ m, k: (m.cap >= 0 ? 10 * VALUE[Math.abs(p.b[m.cap])] - VALUE[Math.abs(p.b[m.from])] : 0) + (m.promo === Q ? 800 : 0) }))
     .sort((a, b) => b.k - a.k)
     .map((x) => x.m);
 
@@ -280,9 +288,11 @@ export function bestMove(p: Pos, level: number, rnd: () => number = Math.random)
   if (!ms.length) return null;
   if (level <= 0) {
     // Çırak: mat varsa çoğu zaman görmez; alabileceği taşı bazen alır, yoksa rastgele
-    const caps = ms.filter((m) => m.cap >= 0);
+    // Çırak terfide hep vezir seçer
+    const pool = ms.filter((m) => !m.promo || m.promo === Q);
+    const caps = pool.filter((m) => m.cap >= 0);
     if (caps.length && rnd() < 0.5) return order(p, caps)[0];
-    return ms[Math.floor(rnd() * ms.length)];
+    return pool[Math.floor(rnd() * pool.length)];
   }
   const depth = level === 1 ? 2 : 3;
   const noise = level === 1 ? 40 : 8;

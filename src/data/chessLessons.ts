@@ -163,7 +163,7 @@ export const CHESS_LESSONS: ChessLesson[] = [
     intro: [
       'Bu küçük asker piyon. Piyon hep ileri gider, asla geri dönmez.',
       'İlk hamlesinde 1 ya da 2 kare, sonra hep 1 kare ilerler.',
-      'Piyon düz gider ama çapraz alır! Tahtanın sonuna ulaşırsa vezir olur.',
+      'Piyon düz gider ama çapraz alır! Tahtanın sonuna ulaşırsa vezir, kale, fil ya da at olabilir. Çoğu zaman en güçlü taş olan vezir seçilir.',
     ],
     demo: { pos: 'Pw:e2', hero: 'e2' },
     exercises: [

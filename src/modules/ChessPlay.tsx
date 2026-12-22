@@ -3,13 +3,13 @@ import { ArrowLeft, Flag, Lightbulb, RotateCcw, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChessBoard, PieceSvg, type SquareMark } from '../components/ChessBoard';
 import { useApp } from '../context/AppContext';
-import { LEVELS, bestMove, inCheck, kingSq, legalMoves, makeMove, moveIds, outcome, pieceName, posKey, startIds, startPos, toPieces, type Move, type Outcome, type Pos } from '../lib/chessPlay';
+import { B, LEVELS, N, Q, R, bestMove, inCheck, kingSq, legalMoves, makeMove, moveIds, outcome, pieceName, posKey, startIds, startPos, toPieces, type Move, type Outcome, type Pos } from '../lib/chessPlay';
 import { sfx } from '../lib/sfx';
 import { speak } from '../lib/speech';
 
 /**
  * BİLGİSAYARLA OYNA — Satranç Okulu'nda öğrenilenleri gerçek bir oyunda dene.
- * Çocuk beyazla oynar. Taşa dokun, gidebileceği kareler noktayla görünür. Piyon son sıraya ulaşınca vezir olur.
+ * Çocuk beyazla oynar. Taşa dokun, gidebileceği kareler noktayla görünür. Piyon son sıraya ulaşınca çocuk vezir, kale, fil ya da at seçer.
  */
 
 interface Snap {
@@ -25,6 +25,9 @@ const RESULT_TEXT: Record<string, string> = {
   elli: '50 hamledir hiç taş alınmadı, piyon da oynamadı. Oyun berabere.',
   tekrar: 'Aynı konum üç kez tekrarlandı. Oyun berabere.',
 };
+
+const PROMO_NAME: Record<number, string> = { [Q]: 'vezir', [R]: 'kale', [B]: 'fil', [N]: 'at' };
+const PROMO_TYPE: Record<number, 'vezir' | 'kale' | 'fil' | 'at'> = { [Q]: 'vezir', [R]: 'kale', [B]: 'fil', [N]: 'at' };
 
 export function ChessPlay({ onExit }: { onExit: () => void }) {
   const { progress } = useApp();
@@ -79,6 +82,8 @@ function Game({ level, onExit }: { level: number; onExit: () => void }) {
   const [past, setPast] = useState<Snap[]>([]);
   const [sel, setSel] = useState<number | null>(null);
   const [hintMove, setHintMove] = useState<Move | null>(null);
+  /** terfi bekleyen hamleler: çocuk taşı seçince oynanır */
+  const [promoAsk, setPromoAsk] = useState<Move[] | null>(null);
   const [thinking, setThinking] = useState(false);
   const [end, setEnd] = useState<{ o: Exclude<Outcome, null> | { kind: 'pes' }; gain: number } | null>(null);
   const done = useRef(false);
@@ -130,23 +135,34 @@ function Game({ level, onExit }: { level: number; onExit: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snap]);
 
+  const play = (m: Move) => {
+    const next = apply(snap, m);
+    setPast((p) => [...p, snap]);
+    setSnap(next);
+    setSel(null);
+    setHintMove(null);
+    setPromoAsk(null);
+    if (m.cap >= 0) sfx.pop();
+    else sfx.drop();
+    if (m.rook) void speak('Rok yaptın!');
+    else if (m.promo) void speak(`Piyonun ${PROMO_NAME[m.promo]} oldu!`);
+    const o = outcome(next.pos, next.keys);
+    if (o) finish(o);
+  };
+
   const tap = (s: number) => {
-    if (!myTurn) return;
+    if (!myTurn || promoAsk) return;
     const own = pos.b[s] > 0;
     if (sel !== null) {
-      const m = moves.find((x) => x.from === sel && x.to === s);
-      if (m) {
-        const next = apply(snap, m);
-        setPast((p) => [...p, snap]);
-        setSnap(next);
-        setSel(null);
-        setHintMove(null);
-        if (m.cap >= 0) sfx.pop();
-        else sfx.drop();
-        if (m.rook) void speak('Rok yaptın!');
-        else if (m.promo) void speak('Piyonun vezir oldu!');
-        const o = outcome(next.pos, next.keys);
-        if (o) finish(o);
+      const cands = moves.filter((x) => x.from === sel && x.to === s);
+      if (cands.length > 1) {
+        setPromoAsk(cands);
+        sfx.click();
+        void speak('Piyonun son sıraya ulaştı! Hangi taş olsun?');
+        return;
+      }
+      if (cands.length) {
+        play(cands[0]);
         return;
       }
     }
@@ -162,6 +178,7 @@ function Game({ level, onExit }: { level: number; onExit: () => void }) {
     if (!past.length || thinking || end) return;
     setSnap(past[past.length - 1]);
     setPast((p) => p.slice(0, -1));
+    setPromoAsk(null);
     setSel(null);
     setHintMove(null);
   };
@@ -240,7 +257,39 @@ function Game({ level, onExit }: { level: number; onExit: () => void }) {
           <Flag size={20} /> Pes et
         </button>
       </div>
-      <p className="text-center text-sm text-slate-500">Piyonun son sıraya ulaşınca vezir olur. Şah ve kale yerinden oynamadıysa rok yapabilirsin: şahı iki kare yana götür.</p>
+      <p className="text-center text-sm text-slate-500">Piyonun son sıraya ulaşınca vezir, kale, fil ya da at olabilir. Şah ve kale yerinden oynamadıysa rok yapabilirsin: şahı iki kare yana götür.</p>
+
+      {promoAsk && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-teal-950/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Terfi: taş seç" data-promo>
+          <div className="w-full max-w-sm animate-bounce-in space-y-3 rounded-[2rem] bg-white p-5 text-center shadow-2xl ring-8 ring-amber-200">
+            <p className="text-2xl font-bold text-teal-800">Piyonun hangi taş olsun?</p>
+            <p className="text-sm text-slate-600">Vezir en güçlü taştır, ama bazen at daha iyi olabilir!</p>
+            <div className="grid grid-cols-4 gap-2">
+              {promoAsk.map((m) => (
+                <button
+                  key={m.promo}
+                  onClick={() => play(m)}
+                  className="flex flex-col items-center gap-1 rounded-2xl bg-amber-50 p-2 font-bold text-teal-900 ring-2 ring-amber-300 transition hover:bg-amber-100 active:scale-95"
+                  data-promo-pick={PROMO_NAME[m.promo!]}
+                  aria-label={PROMO_NAME[m.promo!]}
+                >
+                  <PieceSvg t={PROMO_TYPE[m.promo!]} c="w" className="h-14 w-14" />
+                  <span className="text-sm capitalize">{PROMO_NAME[m.promo!]}</span>
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => {
+                setPromoAsk(null);
+                setSel(null);
+              }}
+              className="btn-secondary !py-2 !text-base"
+            >
+              Vazgeç
+            </button>
+          </div>
+        </div>
+      )}
 
       {end && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-teal-950/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Oyun bitti" data-chess-end={end.o.kind}>

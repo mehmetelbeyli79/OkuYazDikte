@@ -39,7 +39,7 @@ OkuYaz/
    │  ├─ storiesAndListening.ts # Hikâyeler, dinleme metinleri, kelime merdivenleri (harf kilitli)
    │  ├─ dailyTasks.ts         # Günlük 3 görev havuzu ve tarih tohumlu seçim
    │  ├─ heroes.ts             # 8 kahraman ve güçleri
-   │  ├─ badges.ts             # 166 rozet, 7 kategori
+   │  ├─ badges.ts             # 165 rozet, 7 kategori
    │  ├─ chessLessons.ts       # Satranç Okulu: 10 ders, 47 alıştırma
    │  └─ simitLevels.ts        # Simit Arabası'nın 30 sokağı (en az hamle sayısıyla)
    ├─ lib/
@@ -305,7 +305,7 @@ ve 4–6 alıştırmadan oluşur; bir ders bitince sonraki açılır.
 - 47 alıştırmanın hepsi motorla denetlendi (doğru cevap var ve tek, başlangıçta şah çekilmiş değil vb.).
 - İlk bitiriş +3 ⭐, ilk 3 yıldız +2 ⭐. "Satranç Okulu" rozet kategorisinde her taş için bir rozet ve Satranç Mezunu / Satranç Ustası var (13 rozet).
 - **Bilgisayarla Oyna:** ders haritasındaki kartla açılır. Çocuk beyazlarla oynar; üç rakip vardır: Çırak (çok kolay), Kalfa ve Usta.
-  Tam kurallar uygulanır: rok, geçerken alma, pat ve beraberlikler; piyon son sırada kendiliğinden vezir olur. İpucu, geri al ve pes et düğmeleri vardır.
+  Tam kurallar uygulanır: rok, geçerken alma, pat ve beraberlikler; piyon son sıraya ulaşınca çocuk vezir, kale, fil ya da at seçer. İpucu, geri al ve pes et düğmeleri vardır.
   Galibiyet +3 / +6 / +10 ⭐ (rakibe göre), beraberlik +1 ⭐. Motor `src/lib/chessPlay.ts` (perft ile doğrulandı); 6 maç rozeti vardır.
 
 ## Oku, Dinle, Anla atölyesi (`#/hikaye`)
@@ -334,11 +334,10 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   "Yazdır / PDF" yalnızca kağıdı basar (`@media print`).
 - **Günlük 3 Görev (ana sayfa):** görevler her gün tarihe göre seçilir (`src/data/dailyTasks.ts`). Üçü bitince
   Günlük Sürpriz Sandık açılır (+50 ⭐).
-- **Rozetler:** 166 rozet, 7 kategori (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim, BİLSEM Yolu, Satranç Okulu, Türk Devletleri) ve renkli SVG
+- **Rozetler:** 165 rozet, 7 kategori (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim, BİLSEM Yolu, Satranç Okulu, Türk Devletleri) ve renkli SVG
   madalyalar. Veri sürümü 6'dır; eski kayıtlar otomatik taşınır.
-- **Türk Devletleri rozetleri:** 14 rozet; her birinde bir Türk devletinden kısa bir bilgi vardır (Hun, Göktürk, Uygur, Karahanlı,
-  Gazneli, Büyük Selçuklu, Anadolu Selçuklu, Timurlu, Babür, Osmanlı). Rozete dokununca bilgi sesli okunur; hepsi toplanınca
-  Cumhuriyet Çocuğu rozeti kazanılır.
+- **Türk Devletleri rozetleri:** 13 rozet; her birinde bir Türk devletinden kısa bir bilgi vardır (Hun, Göktürk, Uygur, Karahanlı,
+  Gazneli, Büyük Selçuklu, Anadolu Selçuklu, Timurlu, Babür, Osmanlı). Rozete dokununca bilgi sesli okunur.
 
 ## Kahraman Yolculuğu (rütbeler)
 
@@ -348,7 +347,7 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   değiştirmek tüm kayıtlara anında uygulanır.
 - **Rozetler sayfası:** 5 istatistik kartı aynen durur. Altında rütbe kartı yer alır: SVG amblem ve sonraki rütbeye
   kalan yıldızı gösteren animasyonlu ilerleme çubuğu. Onun altında rütbe vitrini (kazanılanlar altın çerçeveli,
-  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 166 rozet bulunur. 15 rütbe vardır. Selçuklu Yıldızı'ndan (3000) sonra Kervansaray Muhafızı (3800),
+  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 165 rozet bulunur. 15 rütbe vardır. Selçuklu Yıldızı'ndan (3000) sonra Kervansaray Muhafızı (3800),
   Semerkant Gökbilimcisi (4700), Babür Bahçe Mimarı (5700), Piri Reis'in Haritacısı (6800) gelir; en yüksek rütbe Osmanlı Çınarı'dır (8000).
 - **Üst çubuk:** yıldız göstergesinin yanında rütbe etiketi görünür.
 - **Rütbe atlama:** konfeti, Web Audio fanfarı ve sesli "Tebrikler! Yeni Kahraman Rütbesi Kazandın!" penceresi açılır.

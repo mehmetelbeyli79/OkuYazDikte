@@ -383,6 +383,5 @@ export const BADGES: BadgeDef[] = [
   { id: 'sudoku-temiz', category: 'oyun', emoji: '🌸', title: 'Kendi Bahçem', description: 'Lale Sudoku’da 10 bahçeyi hiç ipucu almadan tamamladın.', earned: (c) => sudokuClean(c) >= 10 },
   ...CHESS_PLAY_BADGES,
   ...TARIH,
-  { id: 'tarih-cumhuriyet', category: 'tarih', emoji: '🎈', title: 'Cumhuriyet Çocuğu', description: 'Türkiye Cumhuriyeti 29 Ekim 1923’te ilan edildi; Atatürk 23 Nisan’ı çocuklara armağan etti. Türk Devletleri rozetlerinin hepsini topladın!', earned: (c) => TARIH.every((b) => b.earned(c)) },
   { id: 'kahraman-takimi', category: 'kahraman', emoji: '🤝', title: 'Kahraman Takımı', description: 'Bütün kahramanların gücünü en az bir kez kullandın.', earned: (c) => ALL_HERO_IDS.every((h) => powers(c, h) >= 1) },
 ];

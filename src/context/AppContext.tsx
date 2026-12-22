@@ -6,6 +6,8 @@ import { s3Gain, s3LearnGain } from '../lib/s3Gain';
 
 const count = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
 /** Satranç maç sayaçları: negatif, kesirli ya da bozuk değerler 0 olur */
+const BADGE_IDS = new Set(BADGES.map((b) => b.id));
+
 function sanitizeChessPlay(v: unknown): ChessPlayStats {
   const o = (v && typeof v === 'object' ? v : {}) as Partial<Record<keyof ChessPlayStats, unknown>>;
   const w = Array.isArray(o.wins) ? o.wins : [];
@@ -203,6 +205,8 @@ function load(): PersistedState {
         ...DEFAULT_STATE.progress,
         ...parsed.progress,
         counters: { ...DEFAULT_STATE.progress.counters, ...parsed.progress?.counters },
+        // kaldırılmış ya da bozuk rozet kimliklerini at
+        badges: Array.isArray(parsed.progress?.badges) ? [...new Set<string>(parsed.progress.badges.filter((id: unknown) => typeof id === 'string' && BADGE_IDS.has(id)))] : [],
         practice: { ...parsed.progress?.practice },
         game,
         extra,
