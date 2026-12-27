@@ -39,7 +39,7 @@ OkuYaz/
    │  ├─ storiesAndListening.ts # Hikâyeler, dinleme metinleri, kelime merdivenleri (harf kilitli)
    │  ├─ dailyTasks.ts         # Günlük 3 görev havuzu ve tarih tohumlu seçim
    │  ├─ heroes.ts             # 8 kahraman ve güçleri
-   │  ├─ badges.ts             # 165 rozet, 7 kategori
+   │  ├─ badges.ts             # 180 rozet, 7 kategori
    │  ├─ chessLessons.ts       # Satranç Okulu: 10 ders, 47 alıştırma
    │  └─ simitLevels.ts        # Simit Arabası'nın 30 sokağı (en az hamle sayısıyla)
    ├─ lib/
@@ -53,6 +53,7 @@ OkuYaz/
    │  ├─ chess.ts              # Basit satranç kuralları (hamle, şah, mat; rok ve geçerken alma yok)
    │  ├─ simitPuzzle.ts, kilimPuzzle.ts # Simit Arabası çözücüsü, Kilim Atölyesi seviye üretici
    │  ├─ ciniPuzzle.ts, sudokuPuzzle.ts # Gizli Çini resimleri ve çözücüsü, Lale Sudoku seviye üretici
+   │  ├─ riverPuzzle.ts, hanoiPuzzle.ts # Karşıya Geçirme kuralları ve BFS çözücü, Halka Kulesi seviyeleri ve çözücü
    │  ├─ chessPlay.ts          # Bilgisayarla Oyna: tam kurallı satranç motoru (rok, geçerken alma, pat, beraberlik)
    │  ├─ celebrate.ts, colors.ts
    ├─ context/AppContext.tsx   # Ayarlar, yıldız, rozet, günlük seri (localStorage)
@@ -67,9 +68,9 @@ OkuYaz/
       ├─ WordSentence.tsx      # C: Kelime ve cümle
       ├─ ReadAloud.tsx         # D: Sesli okuma + telaffuz geri bildirimi
       ├─ Dictation.tsx         # E: Kamera destekli dikte
-      ├─ Games.tsx             # Oyun Merkezi menüsü (+ Dinle ve Bul, Heceleri Birleştir)
+      ├─ Games.tsx             # Okuma Yazma Oyunları (#/oyunlar) ve Zeka Oyunları (#/zeka) menüleri
       ├─ StarWorkshop.tsx      # Yıldız Atölyesi (görünüm mağazası)
-      ├─ games/                # GameStageWrapper (harita/can/combo/güç) + 8 oyun
+      ├─ games/                # GameStageWrapper (harita/can/combo/güç), okuma oyunları, bulmacalar, WordGames.tsx (kelime oyunları)
       ├─ ReadingCenter.tsx     # Oku, Dinle, Anla atölyesi (#/hikaye)
       ├─ reading/              # StoryReader, ListeningStation, FluencyLab, QuizPanel
       ├─ WeakWordBank.tsx      # Hata Kumbarası (#/kumbara)
@@ -163,7 +164,13 @@ Sağlayıcılar (Ayarlar › büyük kapısı):
 
 Fotoğraf EXIF yönüne göre düzeltilir, gerekirse "Döndür" ile çevrilir, en fazla 1600 px'e küçültülür.
 
-## Oyun Merkezi ve tekrar sistemi
+## Oyunlar ve tekrar sistemi
+
+Oyunlar ana sayfada iki ayrı bölümdedir:
+- 🎮 **Okuma Yazma Oyunları** (`#/oyunlar`): harf, hece ve kelime oyunları. Öğrenilen harflerle çalışır, harf seçilmeden açılmaz.
+- 🧩 **Zeka Oyunları** (`#/zeka`): kelimesiz bulmacalar, hafıza ve mantık oyunları (Karşıya Geçirme, Halka Kulesi, Işık Hafızası,
+  Lokumcu Dükkânı, Simit Arabası, Kilim Atölyesi, Gizli Çini, Lale Sudoku, Çeşme Yolu, Saklambaç). Harf seçimi gerekmez.
+
 
 Ortak kurallar (`src/modules/games/shared.tsx`):
 - **Müfredat kilidi:** oyunlardaki tüm kelime, hece ve çeldiriciler yalnızca seçili harf gruplarından gelir.
@@ -192,6 +199,14 @@ Ortak kurallar (`src/modules/games/shared.tsx`):
 | 🧶 **Kilim Atölyesi** (bulmaca) | Kelimesiz ip bağlama bulmacası. Aynı renkteki iki yumak parmakla çizilen iple birleştirilir; iplikler kesişmez ve bütün kilim dolmalıdır. 45 kilim. 1–30: 4×4, 3 renk → 8×8, 8 renk. 31–45 "Usta Kilimleri": 8×8 ve 9×9, daha uzun ve kıvrımlı iplikler, kilim başına 2 ipucu. Diğer kilimlerde 3 ipucu; yeni kilim +2 ⭐, ipucusuz bitirince +1 ⭐. Mantık: `src/lib/kilimPuzzle.ts` (tohumlu, her kilimin çözümü vardır). |
 | 🖼️ **Gizli Çini** (bulmaca) | Kelimesiz resim bulmacası (nonogram). Satır ve sütunlardaki sayılar kaç karenin yan yana boyanacağını söyler; doğru boyanınca gizli çini resmi çıkar. 24 resim (5×5, 7×7, 8×8). Parmakla sürükleyerek bir satırı boyama, çarpı aracı, tutan sayılar yeşile döner. Resim başına 3 ipucu; yeni resim +2 ⭐, ipucusuz +1 ⭐. Mantık: `src/lib/ciniPuzzle.ts` (her resmin tek çözümü vardır ve yalnızca satır/sütun mantığıyla bulunur). |
 | 🌷 **Lale Sudoku** (bulmaca) | Rakamsız, resimli sudoku: her çiçek her satırda, sütunda ve kutuda bir kez. 30 bahçe (1–8: 4×4, 9–30: 6×6), her bahçede daha az ipucu. Çakışan kareler kırmızı görünür. Bahçe başına 3 ipucu; yeni bahçe +2 ⭐, ipucusuz +1 ⭐. Mantık: `src/lib/sudokuPuzzle.ts` (her bahçenin tek çözümü vardır). |
+| 🛶 **Karşıya Geçirme** (bulmaca) | Kelimesiz nehir bulmacası. Sal yalnızca belli sayıda yolcu alır ve kürekçi gerekir; kurala aykırı bir grup kıyıda yalnız kalamaz. 8 bulmaca: Kuzu ve Lahana (en az 3 geçiş) → Kurt, Kuzu, Lahana → Ayı Ailesi (ağırlıklı sal) → Tavşanlar ve Tilkiler → 8. Japon Bilmecesi (aile, bekçi ve hırsız, en az 17 geçiş). Kural bozan geçiş engellenir ve sesli anlatılır. Bulmaca başına 3 ipucu, geri alma. Yeni bulmaca +2 ⭐, ipucusuz ve hatasız +1 ⭐. Mantık: `src/lib/riverPuzzle.ts` (BFS çözücü, her bulmacanın en az geçişi doğrulanmış). |
+| 🗼 **Halka Kulesi** (bulmaca) | Kelimesiz kule bulmacası. Halkalar üç direk arasında taşınır; büyük halka küçüğün üstüne konamaz. 12 kule (3 → 6 halka, en az 3 → 63 hamle), bazıları karışık başlar. 3 ipucu, geri alma. Yeni kule +2 ⭐, en az hamlede ipucusuz +1 ⭐. Mantık: `src/lib/hanoiPuzzle.ts`. |
+| 💡 **Işık Hafızası** (hafıza) | Kareler sırayla yanar; çocuk aynı sırayla (Sırayla) ya da sondan başa (Tersten) dokunur. Dizi 2'den 12'ye kadar uzar, 6'dan sonra tablo 4×4 olur. Aynı uzunlukta iki hata oyunu bitirir. Yeni rekor başına +1 ⭐ (en fazla 5). |
+
+Okuma Yazma Oyunları'nda ayrıca üç sade kelime oyunu vardır (`src/modules/games/WordGames.tsx`), hepsi öğrenilen harflerle:
+- 🔠 **Kelime Bulmacası:** 5×5 / 6×6 tabloda yatay ve dikey kelimeler bulunur (ilk ve son harfe dokunarak ya da sürükleyerek). +2 ⭐.
+- 👀 **Oku ve Bul:** hecelenmiş kelime okunur, doğru resim seçilir. İlk denemede +2 ⭐, ikincide +1 ⭐.
+- 🃏 **Kelime Hafızası:** kelime kartı ile resim kartı eşleştirilir (3, 4 veya 6 çift). +1–2 ⭐.
 | 👂 Dinle ve Bul · 🧱 Heceleri Birleştir | Önceki oyunlar, değişmeden duruyor. |
 
 ### Macera haritası (`src/modules/games/GameStageWrapper.tsx`)
@@ -211,7 +226,7 @@ kahraman gücü ve ödülü ortak motor yönetir; oyunlar ona `useStage()` ve `u
 
 ### Kahramanlar (`src/data/heroes.ts`)
 
-Kahraman Oyun Merkezi'nden veya harita ekranından seçilir. Gücü her bölümde 2 kez kullanılabilir (alt çubuktaki
+Kahraman Okuma Yazma Oyunları menüsünden veya harita ekranından seçilir. Gücü her bölümde 2 kez kullanılabilir (alt çubuktaki
 "Kahraman Gücünü Kullan").
 
 | Kahraman | Açılma | Güç |
@@ -243,8 +258,8 @@ Ayarlar › Veli / Öğretmen Raporu'nda listelenir; doğru yapıldıkça listed
 
 ## BİLSEM Hazırlık (`#/bilsem`)
 1. sınıf BİLSEM grup tarama uygulamasına (tablet, sesli yönerge, şekilli sorular) benzeyen alıştırma alanı. Sorular özgündür ve
-`src/lib/bilsem.ts` içinde tohumlu üretilir: **13 soru türü × 5 seviye** (Kolay → Uzman), her açılışta yeni sorular; her soruda 4 seçenek
-ve tam olarak bir doğru cevap vardır (üretici 26.000 soruluk otomatik testle doğrulanır).
+`src/lib/bilsem.ts` içinde tohumlu üretilir: **16 soru türü × 5 seviye** (Kolay → Uzman), her açılışta yeni sorular; her soruda 4 seçenek
+ve tam olarak bir doğru cevap vardır (üretici 32.000 soruluk otomatik testle doğrulanır).
 
 | Tür | Ne ölçer? | Kolay → Uzman |
 | --- | --- | --- |
@@ -261,11 +276,14 @@ ve tam olarak bir doğru cevap vardır (üretici 26.000 soruluk otomatik testle 
 | 📄 Kâğıt Katlama | uzamsal | bir kez katlama, 1 delik → iki kez katlama, 3 delik |
 | 🔎 Gizli Şekil | şekil-zemin ayrımı | renkle belirgin parça → döndürülmüş/aynadaki çeldiriciler |
 | 🧭 Yol Takibi | dikkat, görsel takip | 3 renkli çizgi → 5 gri, kesişen çizgi |
+| 🧮 Terazi | mantık, karşılaştırma | hangisi ağır → iki teraziden en ağır/hafif → "kaç tane eder?" zinciri |
+| 🍉 Meyve Hesabı | sayısal akıl yürütme | iki eşitlikten gizli sayı → üç-dört meyveli eşitlik zinciri |
+| ⚙️ Şekil Makinesi | kural bulma | tek makine (renk, şekil, sayı, dolgu, döndürme) → art arda iki makine |
 
 - **Çalışma seti:** 8 soru, anında geri bildirim ve açıklama. 5+ doğru seviyeyi geçirir (ilk geçiş +2 ⭐, 8/8 ilk kez +1 ⭐).
-- **Deneme sınavı:** Mini (26 soru, 50 sn/soru) ve Büyük (52 soru, 60 sn/soru); gerçek sınav gibi geri bildirim sonda, kolaydan zora,
+- **Deneme sınavı:** Mini (32 soru, 50 sn/soru) ve Büyük (64 soru, 60 sn/soru); gerçek sınav gibi geri bildirim sonda, kolaydan zora,
   türlere göre başarı çubukları, "Yanlışlarımı incele". Her 5 doğru +1 ⭐, ilk kez %80+ olursa +3 ⭐.
-- **Rozetlerim:** "BİLSEM Karnem" bölümü ve 36 rozetlik "BİLSEM Yolu" kategorisi.
+- **Rozetlerim:** "BİLSEM Karnem" bölümü ve 39 rozetlik "BİLSEM Yolu" kategorisi.
 - "Çıkmış sorular" notu: MEB 1. sınıf grup tarama sorularını yayımlamaz (son yayımlanan 2015 kitapçıkları 2–4. sınıflar içindir).
   Uygulama bu yüzden gerçek soru içermez; veliye MEB'in resmî "Örnek Tablet Soruları (Bilsem Demo)" uygulamasını önerir.
 - Bilgilendirme: Bu sorular resmî sınav soruları değildir; soru sayısı, süre ve takvim için MEB'in yıllık *BİLSEM Öğrenci Tanılama ve
@@ -334,7 +352,7 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   "Yazdır / PDF" yalnızca kağıdı basar (`@media print`).
 - **Günlük 3 Görev (ana sayfa):** görevler her gün tarihe göre seçilir (`src/data/dailyTasks.ts`). Üçü bitince
   Günlük Sürpriz Sandık açılır (+50 ⭐).
-- **Rozetler:** 165 rozet, 7 kategori (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim, BİLSEM Yolu, Satranç Okulu, Türk Devletleri) ve renkli SVG
+- **Rozetler:** 180 rozet, 7 kategori (Genel, Okuma & Anlama, Oyun Ustası, Kahraman & Azim, BİLSEM Yolu, Satranç Okulu, Türk Devletleri) ve renkli SVG
   madalyalar. Veri sürümü 6'dır; eski kayıtlar otomatik taşınır.
 - **Türk Devletleri rozetleri:** 13 rozet; her birinde bir Türk devletinden kısa bir bilgi vardır (Hun, Göktürk, Uygur, Karahanlı,
   Gazneli, Büyük Selçuklu, Anadolu Selçuklu, Timurlu, Babür, Osmanlı). Rozete dokununca bilgi sesli okunur.
@@ -347,7 +365,7 @@ alanı kilidi belirler. Sonra `npm run validate` çalıştırın; kural dışı 
   değiştirmek tüm kayıtlara anında uygulanır.
 - **Rozetler sayfası:** 5 istatistik kartı aynen durur. Altında rütbe kartı yer alır: SVG amblem ve sonraki rütbeye
   kalan yıldızı gösteren animasyonlu ilerleme çubuğu. Onun altında rütbe vitrini (kazanılanlar altın çerçeveli,
-  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 165 rozet bulunur. 15 rütbe vardır. Selçuklu Yıldızı'ndan (3000) sonra Kervansaray Muhafızı (3800),
+  kilitliler gri silüet ve hedef yıldız sayısıyla) ve 180 rozet bulunur. 15 rütbe vardır. Selçuklu Yıldızı'ndan (3000) sonra Kervansaray Muhafızı (3800),
   Semerkant Gökbilimcisi (4700), Babür Bahçe Mimarı (5700), Piri Reis'in Haritacısı (6800) gelir; en yüksek rütbe Osmanlı Çınarı'dır (8000).
 - **Üst çubuk:** yıldız göstergesinin yanında rütbe etiketi görünür.
 - **Rütbe atlama:** konfeti, Web Audio fanfarı ve sesli "Tebrikler! Yeni Kahraman Rütbesi Kazandın!" penceresi açılır.

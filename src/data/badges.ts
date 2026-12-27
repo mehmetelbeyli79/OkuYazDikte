@@ -3,6 +3,8 @@ import { STORIES } from './storiesAndListening';
 import { HEROES, isHeroUnlocked } from './heroes';
 import { CATEGORIES as BILSEM_CATS, type Category as BilsemCat } from '../lib/bilsem';
 import { LEVEL_COUNT as CINI_COUNT } from '../lib/ciniPuzzle';
+import { LEVEL_COUNT as NEHIR_COUNT } from '../lib/riverPuzzle';
+import { LEVEL_COUNT as HANOI_COUNT } from '../lib/hanoiPuzzle';
 
 export interface ProgressCounters {
   tracing: number;
@@ -55,6 +57,14 @@ export interface ExtraProgress {
   sudoku: number[];
   /** Satranç Okulu, bilgisayarla oyun: seviye başına galibiyet (Çırak, Kalfa, Usta) */
   chessPlay: ChessPlayStats;
+  /** Karşıya Geçirme: seviye başına sonuç (1 = bitti, 2 = ipucusuz ve kuralı bozmadan) */
+  nehir: number[];
+  /** Halka Kulesi: seviye başına sonuç (1 = bitti, 2 = en az hamleyle) */
+  hanoi: number[];
+  /** Işık Hafızası: [sırayla en uzun dizi, tersten en uzun dizi] */
+  isik: number[];
+  /** Okuma yazma oyunları: [Kelime Bulmacası, Oku ve Bul, Kelime Hafızası] biten tur sayısı */
+  wordGames: number[];
 }
 
 export interface ChessPlayStats {
@@ -117,6 +127,10 @@ export const DEFAULT_EXTRA: ExtraProgress = {
   cini: [],
   sudoku: [],
   chessPlay: { wins: [0, 0, 0], draws: 0, losses: 0 },
+  nehir: [],
+  hanoi: [],
+  isik: [0, 0],
+  wordGames: [0, 0, 0],
 };
 
 export interface BadgeCtx {
@@ -177,6 +191,9 @@ const BILSEM_MASTER: Record<BilsemCat, [string, string, string]> = {
   katlama: ['🦢', 'Origami Ustası', 'Kâğıt Katlama'],
   gizli: ['🕶️', 'Gizli Şekil Avcısı', 'Gizli Şekil'],
   yol: ['🧭', 'Yol Bulucu', 'Yol Takibi'],
+  terazi: ['🧮', 'Terazi Ustası', 'Terazi'],
+  meyve: ['🍉', 'Meyve Matematikçisi', 'Meyve Hesabı'],
+  makine: ['⚙️', 'Makine Mühendisi', 'Şekil Makinesi'],
 };
 const chessDone = (c: BadgeCtx, id: string) => (c.extra.chess[id] ?? 0) > 0;
 const PIECE_LESSONS = ['kale', 'fil', 'vezir', 'sah', 'at', 'piyon'];
@@ -188,6 +205,10 @@ const ciniDone = (c: BadgeCtx) => c.extra.cini.filter((v) => v > 0).length;
 const ciniClean = (c: BadgeCtx) => c.extra.cini.filter((v) => v >= 2).length;
 const sudokuDone = (c: BadgeCtx) => c.extra.sudoku.filter((v) => v > 0).length;
 const sudokuClean = (c: BadgeCtx) => c.extra.sudoku.filter((v) => v >= 2).length;
+const nehirDone = (c: BadgeCtx) => c.extra.nehir.filter((v) => v > 0).length;
+const hanoiDone = (c: BadgeCtx) => c.extra.hanoi.filter((v) => v > 0).length;
+const hanoiPerfect = (c: BadgeCtx) => c.extra.hanoi.filter((v) => v >= 2).length;
+const word = (c: BadgeCtx, i: number) => c.extra.wordGames[i] ?? 0;
 const chessWins = (c: BadgeCtx) => c.extra.chessPlay.wins.reduce((a, b) => a + b, 0);
 const chessGames = (c: BadgeCtx) => chessWins(c) + c.extra.chessPlay.draws + c.extra.chessPlay.losses;
 
@@ -381,6 +402,18 @@ export const BADGES: BadgeDef[] = [
   { id: 'sudoku-10', category: 'oyun', emoji: '🌼', title: 'Çiçek Bahçesi', description: 'Lale Sudoku’da 10 bahçe tamamladın.', earned: (c) => sudokuDone(c) >= 10 },
   { id: 'sudoku-30', category: 'oyun', emoji: '🌺', title: 'Sudoku Bahçıvanı', description: 'Lale Sudoku’nun 30 bahçesinin hepsini tamamladın.', earned: (c) => sudokuDone(c) >= 30 },
   { id: 'sudoku-temiz', category: 'oyun', emoji: '🌸', title: 'Kendi Bahçem', description: 'Lale Sudoku’da 10 bahçeyi hiç ipucu almadan tamamladın.', earned: (c) => sudokuClean(c) >= 10 },
+  { id: 'nehir-1', category: 'oyun', emoji: '🛶', title: 'Salcı Çırak', description: 'Karşıya Geçirme’de ilk bulmacayı çözdün.', earned: (c) => nehirDone(c) >= 1 },
+  { id: 'nehir-japon', category: 'oyun', emoji: '🗾', title: 'Japon Bilmecesi', description: 'Ünlü Japon zekâ bilmecesini çözüp bütün aileyi karşıya geçirdin.', earned: (c) => (c.extra.nehir[NEHIR_COUNT - 1] ?? 0) > 0 },
+  { id: 'nehir-hepsi', category: 'oyun', emoji: '🏞️', title: 'Nehir Kaptanı', description: 'Karşıya Geçirme’nin bütün bulmacalarını çözdün.', earned: (c) => nehirDone(c) >= NEHIR_COUNT },
+  { id: 'hanoi-1', category: 'oyun', emoji: '🗼', title: 'Kule Çırağı', description: 'Halka Kulesi’nde ilk kuleyi taşıdın.', earned: (c) => hanoiDone(c) >= 1 },
+  { id: 'hanoi-kusursuz', category: 'oyun', emoji: '💍', title: 'Kusursuz Hamle', description: 'Halka Kulesi’nde 5 bölümü en az hamleyle bitirdin.', earned: (c) => hanoiPerfect(c) >= 5 },
+  { id: 'hanoi-hepsi', category: 'oyun', emoji: '🏯', title: 'Kule Mimarı', description: 'Halka Kulesi’nin bütün bölümlerini bitirdin.', earned: (c) => hanoiDone(c) >= HANOI_COUNT },
+  { id: 'isik-5', category: 'oyun', emoji: '🔆', title: 'Işık Takipçisi', description: 'Işık Hafızası’nda 5 ışıklık diziyi doğru tekrarladın.', earned: (c) => (c.extra.isik[0] ?? 0) >= 5 },
+  { id: 'isik-7', category: 'oyun', emoji: '🔦', title: 'Fener Hafızası', description: 'Işık Hafızası’nda 7 ışıklık diziyi doğru tekrarladın.', earned: (c) => (c.extra.isik[0] ?? 0) >= 7 },
+  { id: 'isik-ters', category: 'oyun', emoji: '🔁', title: 'Tersine Dahi', description: 'Işık Hafızası’nda 5 ışıklık diziyi tersten tekrarladın.', earned: (c) => (c.extra.isik[1] ?? 0) >= 5 },
+  { id: 'kelime-bulmaca', category: 'okuma', emoji: '🔠', title: 'Bulmaca Kurdu', description: 'Kelime Bulmacası’nda 10 bulmacanın bütün kelimelerini buldun.', earned: (c) => word(c, 0) >= 10 },
+  { id: 'oku-bul', category: 'okuma', emoji: '👀', title: 'Okuyan Göz', description: 'Oku ve Bul’da 25 kelimeyi okuyup resmini buldun.', earned: (c) => word(c, 1) >= 25 },
+  { id: 'kelime-hafiza', category: 'okuma', emoji: '🃏', title: 'Kelime Hafızası', description: 'Kelime Hafızası’nda 10 oyunu bitirdin.', earned: (c) => word(c, 2) >= 10 },
   ...CHESS_PLAY_BADGES,
   ...TARIH,
   { id: 'kahraman-takimi', category: 'kahraman', emoji: '🤝', title: 'Kahraman Takımı', description: 'Bütün kahramanların gücünü en az bir kez kullandın.', earned: (c) => ALL_HERO_IDS.every((h) => powers(c, h) >= 1) },

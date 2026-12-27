@@ -43,7 +43,10 @@ export function App() {
       screen = <Dictation />;
       break;
     case 'oyunlar':
-      screen = <Games />;
+      screen = <Games kind="okuma" />;
+      break;
+    case 'zeka':
+      screen = <Games kind="zeka" />;
       break;
     case 'hikaye':
       screen = <ReadingCenter />;

@@ -339,7 +339,122 @@ export function StemView({ stem, hideMemory = false }: { stem: Stem; hideMemory?
           ))}
         </div>
       );
+    case 'scales':
+      return (
+        <div className="flex flex-wrap items-end justify-center gap-3" data-stem="scales">
+          {stem.pans.map((p, i) => (
+            <ScaleSvg key={i} pan={p} />
+          ))}
+        </div>
+      );
+    case 'sums':
+      return (
+        <div className="mx-auto flex w-fit flex-col gap-2 rounded-3xl bg-rose-50 p-3 ring-2 ring-rose-200" data-stem="sums">
+          {stem.rows.map((row, i) => (
+            <div key={i} className="flex items-center justify-end gap-1 text-[clamp(1.6rem,7vw,2.4rem)] leading-none sm:gap-2">
+              {row.items.map((e, k) => (
+                <span key={k} className="flex items-center gap-1 sm:gap-2">
+                  {k > 0 && <span className="font-bold text-rose-400">+</span>}
+                  <span>{e}</span>
+                </span>
+              ))}
+              <span className="px-1 font-bold text-rose-400">=</span>
+              {row.total === null ? (
+                <span className="grid h-12 w-12 place-items-center rounded-xl border-[3px] border-dashed border-indigo-400 bg-indigo-50 text-2xl font-bold text-indigo-500">?</span>
+              ) : (
+                <span className="grid h-12 w-12 place-items-center rounded-xl bg-white text-2xl font-bold text-rose-700 shadow ring-1 ring-rose-200">{row.total}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      );
+    case 'machine':
+      return (
+        <div className="flex flex-col items-center gap-2" data-stem="machine">
+          <div className="flex flex-wrap justify-center gap-2">
+            {stem.examples.map((ex, m) => (
+              <div
+                key={m}
+                className="flex flex-col gap-1 rounded-3xl p-2 ring-2"
+                style={{ background: MACHINE_BG[m], borderColor: MACHINE_FG[m], ['--tw-ring-color' as string]: MACHINE_FG[m] }}
+              >
+                {ex.map(([a, b], k) => (
+                  <div key={k} className="flex items-center gap-1">
+                    <Box size="sm">
+                      <CellView cell={a} />
+                    </Box>
+                    <Gear m={m} />
+                    <Box size="sm">
+                      <CellView cell={b} />
+                    </Box>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-1 rounded-3xl bg-indigo-50 p-2 ring-2 ring-indigo-200">
+            <Box size="sm">
+              <CellView cell={stem.input} />
+            </Box>
+            {stem.examples.map((_, m) => (
+              <Gear key={m} m={m} />
+            ))}
+            <Box q size="sm" />
+          </div>
+        </div>
+      );
   }
+}
+
+const MACHINE_FG = ['#475569', '#c2410c'];
+const MACHINE_BG = ['#f1f5f9', '#fff7ed'];
+/** Makine simgesi: ok + numaralı dişli */
+function Gear({ m }: { m: number }) {
+  return (
+    <span className="flex shrink-0 items-center text-lg font-bold" style={{ color: MACHINE_FG[m] }} aria-hidden>
+      ➜
+      <span className="relative grid h-9 w-9 place-items-center rounded-xl text-white shadow" style={{ background: MACHINE_FG[m] }}>
+        ⚙️
+        <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-white text-[10px] leading-none" style={{ color: MACHINE_FG[m] }}>
+          {m + 1}
+        </span>
+      </span>
+      ➜
+    </span>
+  );
+}
+
+/** Eşit kollu terazi; tilt -1 sol kefe ağır, 1 sağ kefe ağır */
+function ScaleSvg({ pan }: { pan: { l: string[]; r: string[]; tilt: -1 | 0 | 1 } }) {
+  const ang = (pan.tilt * 9 * Math.PI) / 180;
+  const cx = 110;
+  const cy = 34;
+  const arm = 78;
+  const ends = [-1, 1].map((d) => ({ x: cx + d * arm * Math.cos(ang), y: cy + d * arm * Math.sin(ang) }));
+  const items = [pan.l, pan.r];
+  return (
+    <svg viewBox="0 0 220 150" className="w-[min(78vw,15rem)]" role="img" aria-label="terazi" data-tilt={pan.tilt}>
+      <path d="M110 34 L96 138 H124 Z" fill="#a16207" />
+      <rect x="78" y="136" width="64" height="9" rx="4" fill="#78350f" />
+      <line x1={ends[0].x} y1={ends[0].y} x2={ends[1].x} y2={ends[1].y} stroke="#78350f" strokeWidth="6" strokeLinecap="round" />
+      <circle cx={cx} cy={cy} r="6" fill="#fbbf24" stroke="#78350f" strokeWidth="2" />
+      {ends.map((e, k) => {
+        const py = e.y + 44;
+        const list = items[k];
+        const fs = list.length > 2 ? 19 : 26;
+        return (
+          <g key={k}>
+            <line x1={e.x} y1={e.y} x2={e.x - 26} y2={py} stroke="#92400e" strokeWidth="1.5" />
+            <line x1={e.x} y1={e.y} x2={e.x + 26} y2={py} stroke="#92400e" strokeWidth="1.5" />
+            <path d={`M${e.x - 32} ${py} Q${e.x} ${py + 16} ${e.x + 32} ${py} Z`} fill="#fcd34d" stroke="#92400e" strokeWidth="2" />
+            <text x={e.x} y={py - 4} textAnchor="middle" fontSize={fs}>
+              {list.join('')}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
 }
 
 const LINE_COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#a855f7', '#f97316'];

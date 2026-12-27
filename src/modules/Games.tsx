@@ -27,6 +27,12 @@ import { KilimAtolyesi } from './games/KilimAtolyesi';
 import { GizliCini } from './games/GizliCini';
 import { LaleSudoku } from './games/LaleSudoku';
 import { Saklambac } from './games/Saklambac';
+import { KarsiyaGecirme } from './games/KarsiyaGecirme';
+import { HalkaKulesi } from './games/HalkaKulesi';
+import { IsikHafizasi } from './games/IsikHafizasi';
+import { KelimeBulmacasi, KelimeHafizasi, OkuVeBul } from './games/WordGames';
+import { LEVEL_COUNT as NEHIR_COUNT } from '../lib/riverPuzzle';
+import { LEVEL_COUNT as HANOI_COUNT } from '../lib/hanoiPuzzle';
 import { SIMIT_LEVELS } from '../data/simitLevels';
 import { LEVEL_COUNT as KILIM_COUNT } from '../lib/kilimPuzzle';
 import { LEVEL_COUNT as LOKUM_COUNT } from '../lib/lokumPuzzle';
@@ -36,8 +42,16 @@ import { pick, shuffle, syllabify, trLower } from '../lib/turkish';
 import { availableWords } from '../lib/wordEngine';
 import type { WordItem } from '../data/mebCurriculum';
 
-type Game = GameId | 'bul' | 'hece' | 'cesme' | 'saklambac' | 'lokum' | 'simit' | 'kilim' | 'cini' | 'sudoku';
-const INSTRUCTION = 'Oyun Merkezine hoş geldin! Kahramanını seç, sonra bir oyun seç. Her oyunda on bölümlük bir macera haritası var. Bölümleri geçtikçe yıldız kazanırsın.';
+type Game = GameId | 'bul' | 'hece' | 'bulmaca' | 'okubul' | 'kelhafiza' | 'cesme' | 'saklambac' | 'lokum' | 'simit' | 'kilim' | 'cini' | 'sudoku' | 'nehir' | 'hanoi' | 'isik';
+export type GamesKind = 'okuma' | 'zeka';
+const INSTRUCTION: Record<GamesKind, string> = {
+  okuma: 'Okuma yazma oyunlarına hoş geldin! Kahramanını seç, sonra bir oyun seç. Oyunlarda yalnızca öğrendiğin harfler var. Bölümleri geçtikçe yıldız kazanırsın.',
+  zeka: 'Zeka oyunlarına hoş geldin! Bulmacalar, hafıza ve mantık oyunlarıyla zihnini çalıştır. Kelime yok, acele yok. Her bölüm yıldız kazandırır.',
+};
+/** Kelimesiz zeka oyunları; geri kalanlar okuma yazma oyunlarıdır */
+const ZEKA: Game[] = ['nehir', 'hanoi', 'isik', 'lokum', 'simit', 'kilim', 'cini', 'sudoku', 'cesme', 'saklambac'];
+/** Haritasız, tur tur oynanan okuma oyunları */
+const SIMPLE_WORD: Game[] = ['bul', 'hece', 'bulmaca', 'okubul', 'kelhafiza'];
 
 interface GameCard {
   id: Game;
@@ -64,6 +78,9 @@ const GAMES: GameCard[] = [
   { id: 'sifre', mapBg: 'from-slate-800 via-teal-800 to-amber-700', color: '#0f766e', Comp: SifreSandik, title: 'Gizli Sandık Şifresi', emoji: '🔐', desc: 'Harf silindirlerini çevir, kilidi aç!', bg: 'from-slate-700 to-teal-600', minSyl: 1, speech: 'Gizli Sandık Şifresi. Kelimeyi dinle. Harf silindirlerini çevirip doğru harfleri bul ve kilidi aç.' },
   { id: 'av', mapBg: 'from-lime-200 via-emerald-100 to-teal-300', color: '#c2410c', Comp: KelimeAvi, title: 'Kelime Avı', emoji: '🎯', desc: 'Hedef kelimeyi süre dolmadan bul!', bg: 'from-orange-400 to-rose-500', minSyl: 1, speech: 'Kelime Avı. Üstteki hedef kelimeyi dinle ve oku. Süre dolmadan aynı kelimeye dokun.' },
   { id: 'ikiz', mapBg: 'from-violet-300 via-indigo-200 to-fuchsia-200', color: '#7c3aed', Comp: IkizKelime, title: 'İkiz Kelime', emoji: '🔗', desc: 'Heceli kelimeyi ikiziyle eşleştir!', bg: 'from-violet-500 to-indigo-600', minSyl: 2, speech: 'İkiz Kelime. Soldaki heceli kelimeye dokun, sonra sağdaki bitişik ikizine dokun. Enerji bağıyla birleştir.' },
+  { id: 'nehir', title: 'Karşıya Geçirme', emoji: '🛶', desc: 'Kurallara uy, herkesi karşıya geçir!', bg: 'from-sky-500 to-blue-700', minSyl: 0, speech: 'Karşıya Geçirme. Salı kullanarak herkesi nehrin karşı kıyısına geçir, kuralları bozma.' },
+  { id: 'hanoi', title: 'Halka Kulesi', emoji: '🗼', desc: 'Halkaları bayraklı direğe taşı!', bg: 'from-violet-500 to-fuchsia-600', minSyl: 0, speech: 'Halka Kulesi. Halkaları bayraklı direğe taşı. Büyük halka küçüğün üstüne konamaz.' },
+  { id: 'isik', title: 'Işık Hafızası', emoji: '💡', desc: 'Yanan kareleri sırayla hatırla!', bg: 'from-indigo-600 to-slate-800', minSyl: 0, speech: 'Işık Hafızası. Yanan kareleri aklında tut, aynı sırayla dokun.' },
   { id: 'cesme', title: 'Çeşme Yolu', emoji: '⛲', desc: 'Rahatla! Kanalları çevir, bahçeyi sula.', bg: 'from-emerald-400 to-sky-500', minSyl: 0, speech: 'Çeşme Yolu. Kelime yok, süre yok. Taş kanalları döndür, çeşmenin suyunu bahçeye ulaştır.' },
   { id: 'saklambac', title: 'Çınar Sokağı Saklambaç', emoji: '🙈', desc: 'Kapıların ardındaki tayfayı bul!', bg: 'from-orange-400 to-amber-500', minSyl: 0, speech: 'Çınar Sokağı Saklambaç. Tayfa kapıların arkasına saklandı. İki kapı aç, aynı arkadaşları bul.' },
   { id: 'lokum', title: 'Lokumcu Dükkânı', emoji: '🍬', desc: 'Lokumları çeşit çeşit kavanozlara diz!', bg: 'from-pink-400 to-rose-500', minSyl: 0, speech: 'Lokumcu Dükkânı. Karışan lokumları kavanozlara diz. Her kavanozda tek çeşit lokum olsun.' },
@@ -73,11 +90,16 @@ const GAMES: GameCard[] = [
   { id: 'sudoku', title: 'Lale Sudoku', emoji: '🌷', desc: 'Her çiçek her sırada bir kez!', bg: 'from-emerald-500 to-lime-600', minSyl: 0, speech: 'Lale Sudoku. Her satırda, sütunda ve bölmede her çiçek bir kez olsun.' },
   { id: 'bul', title: 'Dinle ve Bul', emoji: '👂', desc: 'Duyduğun kelimeye dokun.', bg: 'from-teal-400 to-emerald-500', minSyl: 1, speech: 'Dinle ve Bul. Duyduğun kelimeye dokun.' },
   { id: 'hece', title: 'Heceleri Birleştir', emoji: '🧱', desc: 'Heceleri dizip kelimeyi kur.', bg: 'from-amber-400 to-yellow-500', minSyl: 2, speech: 'Heceleri Birleştir. Heceleri sırayla dizerek kelimeyi kur.' },
+  { id: 'bulmaca', title: 'Kelime Bulmacası', emoji: '🔠', desc: 'Harf tablosunda saklı kelimeleri bul!', bg: 'from-lime-500 to-green-600', minSyl: 1, speech: 'Kelime Bulmacası. Harf tablosunda saklanan kelimeleri bul. Kelimenin ilk harfine, sonra son harfine dokun.' },
+  { id: 'okubul', title: 'Oku ve Bul', emoji: '👀', desc: 'Kelimeyi oku, resmini seç!', bg: 'from-cyan-500 to-blue-600', minSyl: 1, speech: 'Oku ve Bul. Kelimeyi oku ve onun resmine dokun.' },
+  { id: 'kelhafiza', title: 'Kelime Hafızası', emoji: '🃏', desc: 'Kelimeyi resmiyle eşleştir!', bg: 'from-fuchsia-500 to-pink-600', minSyl: 1, speech: 'Kelime Hafızası. Kartları aç, kelimeyi resmiyle eşleştir.' },
 ];
 
 /** Seviyeli bulmacalar: kartta gösterilen simge ve seviye sayısı */
-type PuzzleId = 'simit' | 'kilim' | 'lokum' | 'cini' | 'sudoku';
+type PuzzleId = 'simit' | 'kilim' | 'lokum' | 'cini' | 'sudoku' | 'nehir' | 'hanoi';
 const PUZZLES: Record<PuzzleId, [string, number]> = {
+  nehir: ['🏁', NEHIR_COUNT],
+  hanoi: ['🗼', HANOI_COUNT],
   simit: ['🏁', SIMIT_LEVELS.length],
   kilim: ['🟥', KILIM_COUNT],
   lokum: ['🫙', LOKUM_COUNT],
@@ -87,11 +109,12 @@ const PUZZLES: Record<PuzzleId, [string, number]> = {
 
 const STAGE_GAMES: Game[] = ['araba', 'balon', 'roket', 'drone', 'tren', 'sifre', 'av', 'ikiz'];
 
-export function Games() {
+export function Games({ kind }: { kind: GamesKind }) {
   const { learned, progress } = useApp();
   const [game, setGame] = useState<Game | null>(null);
   const [pickHero, setPickHero] = useState(false);
-  useSpeakOnMount(INSTRUCTION);
+  useSpeakOnMount(INSTRUCTION[kind]);
+  const list = GAMES.filter((g) => ZEKA.includes(g.id) === (kind === 'zeka'));
   const words = availableWords(learned, { includeNames: false });
   const multi = words.filter((w) => syllabify(w.text).length >= 2).length;
   const exit = () => {
@@ -102,16 +125,21 @@ export function Games() {
   const open = (g: GameCard) => {
     sfx.correct();
     setGame(g.id);
-    if (g.id === 'bul' || g.id === 'hece') void speak(g.speech);
+    if (SIMPLE_WORD.includes(g.id)) void speak(g.speech);
     else stopSpeaking();
   };
   const card = GAMES.find((g) => g.id === game);
 
   return (
     <>
-      <TopBar title="Oyun Merkezi" emoji="🎮" instruction={INSTRUCTION} color="#0d9488" />
+      <TopBar
+        title={kind === 'zeka' ? 'Zeka Oyunları' : 'Okuma Yazma Oyunları'}
+        emoji={kind === 'zeka' ? '🧩' : '🎮'}
+        instruction={INSTRUCTION[kind]}
+        color={kind === 'zeka' ? '#a21caf' : '#0d9488'}
+      />
       <div className="page space-y-4">
-        {words.length < 3 ? (
+        {kind === 'okuma' && words.length < 3 ? (
           <EmptyLetters />
         ) : card?.Comp ? (
           <GameStageWrapper
@@ -139,29 +167,58 @@ export function Games() {
           <GizliCini onExit={exit} />
         ) : game === 'sudoku' ? (
           <LaleSudoku onExit={exit} />
-        ) : game === 'bul' || game === 'hece' ? (
+        ) : game === 'nehir' ? (
+          <KarsiyaGecirme onExit={exit} />
+        ) : game === 'hanoi' ? (
+          <HalkaKulesi onExit={exit} />
+        ) : game === 'isik' ? (
+          <IsikHafizasi onExit={exit} />
+        ) : game && SIMPLE_WORD.includes(game) ? (
           <>
-            <button onClick={exit} className="btn-secondary !px-3 !py-2 !text-base">
-              <ArrowLeft size={20} /> Oyunlar
-            </button>
-            {game === 'bul' ? <ListenAndFind words={words} /> : <SyllableBuilder words={words} />}
+            <div className="flex flex-wrap items-center gap-3">
+              <button onClick={exit} className="btn-secondary !px-3 !py-2 !text-base">
+                <ArrowLeft size={20} /> Oyunlar
+              </button>
+              <h2 className="text-2xl font-bold text-teal-900">
+                {card?.emoji} {card?.title}
+              </h2>
+            </div>
+            {game === 'bul' ? (
+              <ListenAndFind words={words} />
+            ) : game === 'hece' ? (
+              <SyllableBuilder words={words} />
+            ) : game === 'bulmaca' ? (
+              <KelimeBulmacasi words={words} letters={learned} />
+            ) : game === 'okubul' ? (
+              <OkuVeBul words={words} />
+            ) : (
+              <KelimeHafizasi words={words} />
+            )}
           </>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-3">
-              <HeroChip onClick={() => setPickHero(true)} />
-              <button
-                onClick={() => navigate('garaj')}
-                className="flex items-center gap-2 rounded-full bg-gradient-to-r from-orange-400 to-amber-400 px-4 py-3 text-lg font-bold text-white shadow-[0_5px_0_#c2410c] active:translate-y-1 active:shadow-none"
-              >
-                🛠️ Yıldız Atölyesi <span className="rounded-full bg-white/90 px-2 text-amber-700">⭐ {progress.game.spendableStars}</span>
-              </button>
-            </div>
-            <p className="rounded-2xl bg-white/70 px-4 py-2 text-center text-slate-600">
-              Oyunlarda yalnızca öğrendiğin harfler var: <b className="text-slate-800">{learned.join(' ')}</b>
-            </p>
+            {kind === 'okuma' ? (
+              <>
+                <div className="flex flex-wrap items-center gap-3">
+                  <HeroChip onClick={() => setPickHero(true)} />
+                  <button
+                    onClick={() => navigate('garaj')}
+                    className="flex items-center gap-2 rounded-full bg-gradient-to-r from-orange-400 to-amber-400 px-4 py-3 text-lg font-bold text-white shadow-[0_5px_0_#c2410c] active:translate-y-1 active:shadow-none"
+                  >
+                    🛠️ Yıldız Atölyesi <span className="rounded-full bg-white/90 px-2 text-amber-700">⭐ {progress.game.spendableStars}</span>
+                  </button>
+                </div>
+                <p className="rounded-2xl bg-white/70 px-4 py-2 text-center text-slate-600">
+                  Oyunlarda yalnızca öğrendiğin harfler var: <b className="text-slate-800">{learned.join(' ')}</b>
+                </p>
+              </>
+            ) : (
+              <p className="rounded-2xl bg-white/70 px-4 py-2 text-center text-slate-600">
+                Kelimesiz bulmacalar, hafıza ve mantık oyunları. Kolaydan zora bölümler, ipuçları ve yıldızlar seni bekliyor! 🧠
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-              {GAMES.map((g) => {
+              {list.map((g) => {
                 const locked = g.minSyl >= 2 && multi < 2;
                 return (
                   <button

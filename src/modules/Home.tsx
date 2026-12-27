@@ -64,9 +64,16 @@ const TILES: Tile[] = [
   {
     route: "oyunlar",
     emoji: "🎮",
-    title: "Oyunlar",
-    spoken: "Oyunlar. Kahramanını seç, macera haritasında bölüm bölüm ilerle.",
+    title: "Okuma Yazma Oyunları",
+    spoken: "Okuma yazma oyunları. Öğrendiğin harflerle hece ve kelime oyunları oyna, macera haritasında ilerle.",
     colors: ["#2dd4bf", "#0f766e", "#134e4a"],
+  },
+  {
+    route: "zeka",
+    emoji: "🧩",
+    title: "Zeka Oyunları",
+    spoken: "Zeka oyunları. Bulmacalar, hafıza ve mantık oyunlarıyla zihnini çalıştır.",
+    colors: ["#e879f9", "#c026d3", "#86198f"],
   },
   {
     route: "bilsem",

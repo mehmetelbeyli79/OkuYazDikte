@@ -192,6 +192,10 @@ function load(): PersistedState {
       cini: Array.isArray(x?.cini) ? x.cini.map((v: unknown) => Math.max(0, Math.min(2, Number(v) || 0))) : [],
       sudoku: Array.isArray(x?.sudoku) ? x.sudoku.map((v: unknown) => Math.max(0, Math.min(2, Number(v) || 0))) : [],
       chessPlay: sanitizeChessPlay(x?.chessPlay),
+      nehir: Array.isArray(x?.nehir) ? x.nehir.slice(0, 50).map((v: unknown) => Math.max(0, Math.min(2, Number(v) || 0))) : [],
+      hanoi: Array.isArray(x?.hanoi) ? x.hanoi.slice(0, 50).map((v: unknown) => Math.max(0, Math.min(2, Number(v) || 0))) : [],
+      isik: [0, 1].map((i) => (Array.isArray(x?.isik) ? Math.max(0, Math.min(20, Math.floor(Number(x.isik[i]) || 0))) : 0)),
+      wordGames: [0, 1, 2].map((i) => (Array.isArray(x?.wordGames) ? Math.max(0, Math.floor(Number(x.wordGames[i]) || 0)) : 0)),
     };
     const d = parsed.progress?.daily;
     const daily: DailyState =
@@ -330,6 +334,14 @@ interface AppContextValue {
   /** Lale Sudoku seviyesi: ilk bitiş +2 ⭐, ilk ipucusuz bitiş +1 ⭐ */
   completeSudoku: (level: number, clean: boolean) => number;
   /** Bilgisayarla satranç maçı bitti (level: 0 Çırak, 1 Kalfa, 2 Usta); kazanılan yıldızı döndürür */
+  /** Karşıya Geçirme bulmacası: ilk bitiş +2 ⭐, ilk temiz bitiş +1 ⭐ */
+  completeNehir: (level: number, clean: boolean) => number;
+  /** Halka Kulesi: ilk bitiş +2 ⭐, ilk en az hamleyle bitiş +1 ⭐ */
+  completeHanoi: (level: number, perfect: boolean) => number;
+  /** Işık Hafızası oyunu bitti (mode 0 sırayla, 1 tersten): yeni rekorun her adımı +1 ⭐ (en çok 5) */
+  finishIsik: (mode: number, span: number) => number;
+  /** Okuma yazma oyunlarında biten tur (0 Bulmaca, 1 Oku ve Bul, 2 Kelime Hafızası) */
+  noteWordGame: (game: number) => void;
   finishChessGame: (level: number, result: 'win' | 'draw' | 'loss') => number;
   updateSettings: (patch: Partial<Settings>) => void;
   /** Etkinlik tamamlandı: yıldız ekler, sayaç artırır, seriyi ve rozetleri günceller */
@@ -675,7 +687,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /** Seviye dizisi tutan oyunlar için ortak kayıt: ilk bitiş +2, en yüksek sonuca ilk ulaşma +1 */
-  const levelResult = useCallback((key: 'simit' | 'kilim' | 'lokum' | 'cini' | 'sudoku', level: number, result: number, top: number) => {
+  const levelResult = useCallback((key: 'simit' | 'kilim' | 'lokum' | 'cini' | 'sudoku' | 'nehir' | 'hanoi', level: number, result: number, top: number) => {
     const prev = stateRef.current.progress.extra[key][level - 1] ?? 0;
     const gain = (prev === 0 ? 2 : 0) + (result >= top && prev < top ? 1 : 0);
     setState((s) => {
@@ -691,6 +703,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const completeKilim = useCallback((level: number, clean: boolean) => levelResult('kilim', level, clean ? 2 : 1, 2), [levelResult]);
   const completeCini = useCallback((level: number, clean: boolean) => levelResult('cini', level, clean ? 2 : 1, 2), [levelResult]);
   const completeSudoku = useCallback((level: number, clean: boolean) => levelResult('sudoku', level, clean ? 2 : 1, 2), [levelResult]);
+  const completeNehir = useCallback((level: number, clean: boolean) => levelResult('nehir', level, clean ? 2 : 1, 2), [levelResult]);
+  const completeHanoi = useCallback((level: number, perfect: boolean) => levelResult('hanoi', level, perfect ? 2 : 1, 2), [levelResult]);
+  const finishIsik = useCallback((mode: number, span: number) => {
+    const prev = stateRef.current.progress.extra.isik[mode] ?? 0;
+    const gain = span > prev ? Math.min(5, span - prev) : 0;
+    setState((s) => {
+      const isik = [...s.progress.extra.isik];
+      isik[mode] = Math.max(isik[mode] ?? 0, span);
+      const p = touchStreak(s.progress);
+      return { ...s, progress: withBadges({ ...p, stars: p.stars + gain, extra: { ...p.extra, isik } }, s.settings) };
+    });
+    return gain;
+  }, []);
+  const noteWordGame = useCallback((game: number) => {
+    setState((s) => {
+      const wordGames = [...s.progress.extra.wordGames];
+      wordGames[game] = (wordGames[game] ?? 0) + 1;
+      return { ...s, progress: withBadges({ ...s.progress, extra: { ...s.progress.extra, wordGames } }, s.settings) };
+    });
+  }, []);
 
   /** Bilgisayarla satranç maçı bitti. Galibiyet: Çırak +3, Kalfa +6, Usta +10 ⭐; beraberlik +1 ⭐; yenilgi 0 */
   const finishChessGame = useCallback((level: number, result: 'win' | 'draw' | 'loss') => {
@@ -758,6 +790,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       completeKilim,
       completeCini,
       completeSudoku,
+      completeNehir,
+      completeHanoi,
+      finishIsik,
+      noteWordGame,
       finishChessGame,
       updateSettings,
       award,
@@ -774,7 +810,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rankUp,
       dismissRankUp: () => setRankUp(null),
     }),
-    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, completeCesme, completeSaklambac, completeLokum, completeBilsemPractice, completeBilsemExam, completeS3Exam, saveS3Draft, completeChessLesson, completeSimit, completeKilim, completeCini, completeSudoku, finishChessGame, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, dismissBadges, rankUp],
+    [state, learned, weak, daily, recordActivity, noteGame, kumbaraAttempt, openDailyChest, completeCesme, completeSaklambac, completeLokum, completeBilsemPractice, completeBilsemExam, completeS3Exam, saveS3Draft, completeChessLesson, completeSimit, completeKilim, completeCini, completeSudoku, completeNehir, completeHanoi, finishIsik, noteWordGame, finishChessGame, weakSyllables, updateSettings, award, recordPractice, resetProgress, completeStage, selectHero, buyItem, equipItem, recordSyllable, newBadges, dismissBadges, rankUp],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

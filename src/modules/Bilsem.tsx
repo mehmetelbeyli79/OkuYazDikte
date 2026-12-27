@@ -49,6 +49,9 @@ const TIPS: Record<Category, string> = {
   katlama: 'Katlama çizgisini ayna gibi düşün: her deliğin aynadaki eşi de açılır. İki kez katlanırsa delikler dört katına çıkar.',
   gizli: 'Seçenekteki parçayı büyük şeklin üzerinde kafanda gezdir. Parçayı döndürmek yok!',
   yol: 'Parmağınla çizgiyi takip et. Çizgiler kesiştiğinde yolunu şaşırma, düz devam et.',
+  terazi: 'Aşağı inen kefe ağırdır. Terazi dengedeyse iki kefe eşittir: birini ötekinin yerine koyabilirsin.',
+  meyve: 'Önce tek bir meyvenin sayısını bulan satırdan başla, bulduğun sayıyı diğer satırlarda kullan.',
+  makine: 'Makineye giren ve çıkan şekli karşılaştır: renk mi, şekil mi, sayı mı, boy mu değişti? İki makine varsa sırayla uygula.',
 };
 
 type View =

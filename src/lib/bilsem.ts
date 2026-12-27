@@ -1,7 +1,7 @@
 /**
  * BİLSEM HAZIRLIK — 1. sınıf grup tarama uygulamasına benzer, sözel olmayan (şekilli) soru üreticisi.
  * Gerçek sınav tablette, sesli yönergeyle yapılır; sorular şekil/örüntü/uzamsal akıl yürütme ağırlıklıdır.
- * Buradaki sorular özgündür ve tohumlu üretilir: 10 soru türü × 5 zorluk seviyesi, her seferinde yeni soru.
+ * Buradaki sorular özgündür ve tohumlu üretilir: 16 soru türü × 5 zorluk seviyesi, her seferinde yeni soru.
  * Tüm sorularda 4 seçenek vardır ve tam olarak biri doğrudur (scripts testleriyle doğrulanır).
  */
 
@@ -40,9 +40,15 @@ export type Stem =
   | { k: 'memory'; cells: Cell[]; seconds: number }
   | { k: 'fold'; before: Cell; after: Cell; mode: 'dikey' | 'yatay' | 'iki' }
   | { k: 'big'; grid: Cell }
-  | { k: 'lines'; n: number; paths: number[][]; colored: boolean; ask: number; ends: string[] };
+  | { k: 'lines'; n: number; paths: number[][]; colored: boolean; ask: number; ends: string[] }
+  /** teraziler: tilt -1 sol ağır, 0 denge, 1 sağ ağır */
+  | { k: 'scales'; pans: { l: string[]; r: string[]; tilt: -1 | 0 | 1 }[] }
+  /** meyve hesabı: her satır "a + b = toplam"; son satırın toplamı soru (null) */
+  | { k: 'sums'; rows: { items: string[]; total: number | null }[] }
+  /** şekil makineleri: her makine için örnek [giren, çıkan] çiftleri; giriş bütün makinelerden sırayla geçer */
+  | { k: 'machine'; examples: [Cell, Cell][][]; input: Cell };
 
-export type Category = 'oruntu' | 'matris' | 'farkli' | 'analoji' | 'sayma' | 'kup' | 'ayna' | 'dondurme' | 'parca' | 'hafiza' | 'katlama' | 'gizli' | 'yol';
+export type Category = 'oruntu' | 'matris' | 'farkli' | 'analoji' | 'sayma' | 'kup' | 'ayna' | 'dondurme' | 'parca' | 'hafiza' | 'katlama' | 'gizli' | 'yol' | 'terazi' | 'meyve' | 'makine';
 
 export interface Question {
   cat: Category;
@@ -85,6 +91,9 @@ export const CATEGORIES: { id: Category; title: string; emoji: string; desc: str
   { id: 'katlama', title: 'Kâğıt Katlama', emoji: '📄', desc: 'Katla, del, aç: nasıl görünür?', colors: ['#e11d48', '#ffe4e6'] },
   { id: 'gizli', title: 'Gizli Şekil', emoji: '🔎', desc: 'Büyük şeklin içinde saklananı bul.', colors: ['#4d7c0f', '#ecfccb'] },
   { id: 'yol', title: 'Yol Takibi', emoji: '🧭', desc: 'Çizgiyi takip et, nereye varır?', colors: ['#0369a1', '#e0f2fe'] },
+  { id: 'terazi', title: 'Terazi', emoji: '⚖️', desc: 'Hangisi ağır? Kaç tanesi denk gelir?', colors: ['#b45309', '#fef3c7'] },
+  { id: 'meyve', title: 'Meyve Hesabı', emoji: '🍉', desc: 'Her meyve bir sayı: gizli sayıyı bul.', colors: ['#be123c', '#ffe4e6'] },
+  { id: 'makine', title: 'Şekil Makinesi', emoji: '⚙️', desc: 'Makine şekli nasıl değiştiriyor?', colors: ['#475569', '#e2e8f0'] },
 ];
 
 export const LEVEL_NAMES = ['Kolay', 'Orta', 'Zor', 'Çok Zor', 'Uzman'];
@@ -863,8 +872,278 @@ function yol(r: Rng, level: number): Question {
   );
 }
 
+// ================================================================ 14. TERAZİ
+const WEIGHTS = ['🔴', '🔵', '🔺', '🔶', '⭐', '🟩'];
+const many = (e: string, n: number) => Array(n).fill(e) as string[];
+function terazi(r: Rng, level: number): Question {
+  const em = (e: string): Cell => ({ t: 'emoji', e });
+  const base = { cat: 'terazi' as const, level };
+  if (level <= 2) {
+    // ağır–hafif sıralaması (sayısal değil)
+    const items = distinct(r, WEIGHTS, 4);
+    if (level === 1) {
+      const [a, b] = items;
+      return finish(
+        r,
+        {
+          ...base,
+          prompt: 'Teraziye bak. Hangisi daha ağır?',
+          stem: { k: 'scales', pans: [{ l: [a], r: [b], tilt: -1 }] },
+          explain: 'Terazinin aşağı inen kefesindeki daha ağırdır.',
+        },
+        em(a),
+        [em(b), em(items[2]), em(items[3])],
+        () => em(pick(r, WEIGHTS)),
+      );
+    }
+    // A > B, B > C (kefe sırası karışık)
+    const [a, b, c, d] = items;
+    const p1 = r() < 0.5 ? { l: [a], r: [b], tilt: -1 as const } : { l: [b], r: [a], tilt: 1 as const };
+    const p2 = r() < 0.5 ? { l: [b], r: [c], tilt: -1 as const } : { l: [c], r: [b], tilt: 1 as const };
+    const askHeavy = r() < 0.5;
+    return finish(
+      r,
+      {
+        ...base,
+        prompt: `İki teraziye de bak. ${askHeavy ? 'En ağır' : 'En hafif'} hangisi?`,
+        stem: { k: 'scales', pans: shuffle(r, [p1, p2]) },
+        explain: askHeavy ? 'İkisinden de ağır gelen en ağırdır; ortadakiyle karşılaştır.' : 'İki terazide de hafif kalan en hafiftir; ortadakiyle karşılaştır.',
+      },
+      em(askHeavy ? a : c),
+      [em(b), em(askHeavy ? c : a), em(d)],
+      () => em(pick(r, WEIGHTS)),
+    );
+  }
+  const [a, b, c, d] = distinct(r, WEIGHTS, 4);
+  if (level === 3) {
+    // 1 a = k b → m a = ? b
+    const k = int(r, 2, 3);
+    const m = int(r, 2, 3);
+    const ans = k * m;
+    return finish(
+      r,
+      {
+        ...base,
+        prompt: `Terazi dengede. ${m} tane ${a} kaç tane ${b} eder?`,
+        stem: { k: 'scales', pans: [{ l: [a], r: many(b, k), tilt: 0 }] },
+        explain: `1 tane ${a}, ${k} tane ${b} eder. ${m} tanesi ${Array(m).fill(k).join(' + ')} = ${ans} eder.`,
+      },
+      num(ans),
+      [num(ans - 1), num(ans + 1), num(k + m), num(k)],
+      () => num(Math.max(1, ans + int(r, -3, 3))),
+    );
+  }
+  if (level === 4) {
+    // a = k b, b = j c → a = ? c
+    const k = 2;
+    const j = int(r, 2, 3);
+    const ans = k * j;
+    return finish(
+      r,
+      {
+        ...base,
+        prompt: `Teraziler dengede. 1 tane ${a} kaç tane ${c} eder?`,
+        stem: {
+          k: 'scales',
+          pans: shuffle(r, [
+            { l: [a], r: many(b, k), tilt: 0 as const },
+            { l: [b], r: many(c, j), tilt: 0 as const },
+          ]),
+        },
+        explain: `1 ${a} = 2 ${b}. Her ${b} de ${j} ${c} eder. 2 tane ${b}: ${j} + ${j} = ${ans} ${c}.`,
+      },
+      num(ans),
+      [num(k + j), num(ans + 1), num(ans - 1), num(j)],
+      () => num(Math.max(1, ans + int(r, -3, 3))),
+    );
+  }
+  // 5: a + b = c (denge), a = x d, b = y d → c = ? d
+  const x = int(r, 2, 3);
+  const y = int(r, 1, 2);
+  const ans = x + y;
+  return finish(
+    r,
+    {
+      ...base,
+      prompt: `Teraziler dengede. 1 tane ${c} kaç tane ${d} eder?`,
+      stem: {
+        k: 'scales',
+        pans: [
+          { l: [a, b], r: [c], tilt: 0 },
+          { l: [a], r: many(d, x), tilt: 0 },
+          { l: [b], r: many(d, y), tilt: 0 },
+        ],
+      },
+      explain: `${c}, bir ${a} ile bir ${b} kadar gelir. ${a} = ${x} ${d}, ${b} = ${y} ${d}. Toplam ${x} + ${y} = ${ans}.`,
+    },
+    num(ans),
+    [num(ans + 1), num(ans - 1), num(x * y === ans ? ans + 2 : x * y), num(x)],
+    () => num(Math.max(1, ans + int(r, -3, 3))),
+  );
+}
+
+// ================================================================ 15. MEYVE HESABI
+const FRUITS = ['🍎', '🍌', '🍇', '🍓', '🍊', '🍐'];
+function meyve(r: Rng, level: number): Question {
+  const [f1, f2, f3] = distinct(r, FRUITS, 3);
+  const row = (items: string[], vals: Record<string, number>, ask = false) => ({ items, total: ask ? null : items.reduce((a, it) => a + vals[it], 0) });
+  let rows: { items: string[]; total: number | null }[];
+  let ans: number;
+  let explain: string;
+  let askText: string;
+  if (level === 1) {
+    const v = int(r, 1, 5);
+    const vals = { [f1]: v };
+    rows = [row([f1, f1], vals), row([f1], vals, true)];
+    ans = v;
+    explain = `İki tane ${f1} ${2 * v} ediyor. ${v} + ${v} = ${2 * v}, yani bir ${f1} ${v}.`;
+    askText = `bir ${f1}`;
+  } else if (level === 2) {
+    const v = int(r, 2, 5);
+    const w = int(r, 1, 6);
+    const vals = { [f1]: v, [f2]: w };
+    rows = [row([f1, f1], vals), row([f1, f2], vals), row([f2], vals, true)];
+    ans = w;
+    explain = `${f1} = ${v}. ${v} + ${f2} = ${v + w}, yani ${f2} = ${w}.`;
+    askText = `bir ${f2}`;
+  } else if (level === 3) {
+    const v = int(r, 2, 5);
+    const w = int(r, 1, 6);
+    const vals = { [f1]: v, [f2]: w };
+    rows = [row([f1, f1, f1], vals), row([f1, f2], vals), row([f2, f2], vals, true)];
+    ans = 2 * w;
+    explain = `${f1} = ${v} (üç tanesi ${3 * v}). ${f2} = ${w}. İki ${f2}: ${w} + ${w} = ${ans}.`;
+    askText = `iki ${f2}`;
+  } else if (level === 4) {
+    const v = int(r, 2, 4);
+    const w = int(r, 1, 5);
+    const z = int(r, 1, 5);
+    const vals = { [f1]: v, [f2]: w, [f3]: z };
+    rows = [row([f1, f1, f1], vals), row([f1, f2], vals), row([f2, f3], vals), row([f3], vals, true)];
+    ans = z;
+    explain = `${f1} = ${v}, ${f2} = ${w}, ${f3} = ${z}. Sırayla çöz!`;
+    askText = `bir ${f3}`;
+  } else {
+    const v = int(r, 2, 5);
+    const w = int(r, 1, 5);
+    const z = int(r, 1, 5);
+    const vals = { [f1]: v, [f2]: w, [f3]: z };
+    rows = [row([f1, f1], vals), row([f1, f2], vals), row([f2, f3], vals), row([f1, f2, f3], vals, true)];
+    ans = v + w + z;
+    explain = `${f1} = ${v}, ${f2} = ${w}, ${f3} = ${z}. Hepsi: ${v} + ${w} + ${z} = ${ans}.`;
+    askText = `${f1} + ${f2} + ${f3}`;
+  }
+  return finish(
+    r,
+    { cat: 'meyve', level, prompt: `Her meyve gizli bir sayı. ${askText} kaç eder?`, stem: { k: 'sums', rows }, explain },
+    num(ans),
+    [num(ans + 1), num(ans - 1), num(ans + 2), num(ans - 2)].filter((c) => c.t === 'num' && c.n > 0),
+    () => num(Math.max(1, ans + int(r, -4, 4))),
+  );
+}
+
+// ================================================================ 16. ŞEKİL MAKİNESİ
+type Rule = { name: string; fits: (f: Fig) => boolean; apply: (f: Fig) => Fig };
+const SOLID = SHAPES.filter((x) => x !== 'arti');
+function makeRule(r: Rng, kind: 'c' | 's' | 'f' | 'z' | 'n' | 'r', avoid: { c?: number; s?: Shape } = {}): Rule {
+  if (kind === 'c') {
+    const c = pick(
+      r,
+      [0, 1, 2, 3, 4, 5].filter((x) => x !== avoid.c),
+    );
+    return { name: `${colorWord(c)} renge boyar`, fits: (f) => f.c !== c, apply: (f) => ({ ...f, c }) };
+  }
+  if (kind === 's') {
+    const s = pick(
+      r,
+      SOLID.filter((x) => x !== avoid.s),
+    );
+    return { name: `${SHAPE_NAMES[s]} yapar`, fits: (f) => f.s !== s, apply: (f) => ({ ...f, s }) };
+  }
+  if (kind === 'f') return { name: 'içini boşaltır', fits: (f) => (f.f ?? 'dolu') === 'dolu', apply: (f) => ({ ...f, f: 'bos' }) };
+  if (kind === 'z') return { name: 'küçültür', fits: (f) => (f.z ?? 2) === 3, apply: (f) => ({ ...f, z: 1 }) };
+  if (kind === 'n') return { name: 'bir tane daha ekler', fits: (f) => (f.n ?? 1) <= 3, apply: (f) => ({ ...f, n: (f.n ?? 1) + 1 }) };
+  return { name: 'çeyrek tur döndürür', fits: (f) => f.s === 'ok', apply: (f) => ({ ...f, r: ((f.r ?? 0) + 90) % 360 }) };
+}
+/** Bütün kurallara uyan rastgele giriş şekli */
+function inputFor(r: Rng, rules: Rule[], usesRot: boolean, usesZ: boolean): Fig {
+  for (let i = 0; i < 200; i++) {
+    const f: Fig = { s: usesRot ? 'ok' : pick(r, SOLID), c: int(r, 0, 5), z: usesZ ? 3 : 2, f: 'dolu', r: usesRot ? pick(r, [0, 90, 180, 270]) : 0, n: int(r, 1, 2) };
+    if (rules.every((ru) => ru.fits(f))) return f;
+  }
+  throw new Error('makine girişi bulunamadı');
+}
+function makine(r: Rng, level: number): Question {
+  // 1–3: tek makine; 4–5: iki makine art arda
+  const plan: ('c' | 's' | 'f' | 'z' | 'n' | 'r')[][] =
+    level === 1
+      ? [[pick(r, ['c', 's'] as const)]]
+      : level === 2
+        ? [[pick(r, ['f', 'z', 'n', 'r'] as const)]]
+        : level === 3
+          ? [
+              pick(r, [
+                ['c', 'f'],
+                ['s', 'z'],
+                ['c', 'n'],
+                ['s', 'f'],
+              ] as ('c' | 's' | 'f' | 'z' | 'n')[][]),
+            ]
+          : level === 4
+            ? shuffle(r, [[pick(r, ['c', 's'] as const)], [pick(r, ['f', 'z', 'n'] as const)]])
+            : shuffle(r, [[pick(r, ['c', 's'] as const), 'f'], [pick(r, ['n', 'z'] as const)]]);
+  const machines = plan.map((kinds) => kinds.map((k) => makeRule(r, k)));
+  const all = machines.flat();
+  const usesRot = all.some((ru) => ru.name.includes('döndürür'));
+  const usesZ = all.some((ru) => ru.name === 'küçültür');
+  const run = (f: Fig, ms: Rule[][]) => ms.reduce((g, m) => m.reduce((h, ru) => ru.apply(h), g), f);
+  // her makine için 2 örnek (iki makinede 1'er örnek az olmasın diye 2'şer)
+  const examples = machines.map((m) => {
+    // örnek girişlerin hem şekli hem rengi farklı olsun ki kural tek türlü anlaşılsın
+    const ex: [Cell, Cell][] = [];
+    const ins: Fig[] = [];
+    for (let i = 0; ex.length < 2 && i < 500; i++) {
+      const f = inputFor(r, all, usesRot, usesZ);
+      if (ins.some((g) => g.c === f.c || (!usesRot && g.s === f.s) || (usesRot && g.r === f.r))) continue;
+      ins.push(f);
+      ex.push([fig(f), fig(run(f, [m]))]);
+    }
+    if (ex.length < 2) throw new Error('makine örneği bulunamadı');
+    return ex;
+  });
+  let inF: Fig;
+  do inF = inputFor(r, all, usesRot, usesZ);
+  while (examples.flat().some(([a]) => a.t === 'fig' && (a.fig.c === inF.c || (!usesRot && a.fig.s === inF.s))));
+  const out = run(inF, machines);
+  const cands: Cell[] = [fig(inF)];
+  // yalnızca bir makine/kural uygulanmış hâller
+  for (const m of machines) cands.push(fig(run(inF, [m])));
+  for (const ru of all) cands.push(fig(ru.apply(inF)));
+  cands.push(fig(tweak(r, out, pick(r, ['s', 'c'] as const))));
+  const explain =
+    machines.length === 1
+      ? `Bu makine şekli ${all.map((ru) => ru.name).join(' ve ')}.`
+      : machines.map((m, i) => `${i + 1}. makine ${m.map((ru) => ru.name).join(' ve ')}`).join('; ') + '. Şekil iki makineden de sırayla geçer.';
+  return finish(
+    r,
+    {
+      cat: 'makine',
+      level,
+      prompt:
+        machines.length === 1
+          ? 'Makineye giren şekiller nasıl değişiyor? Son şekil makineden nasıl çıkar?'
+          : 'İki makinenin ne yaptığını bul. Şekil iki makineden de geçince nasıl çıkar?',
+      stem: { k: 'machine', examples, input: fig(inF) },
+      explain,
+    },
+    fig(out),
+    shuffle(r, cands),
+    () => fig(tweak(r, out, pick(r, ['s', 'c', 'f'] as const))),
+  );
+}
+
 // ---------------------------------------------------------------- dışa açık
-const GEN: Record<Category, (r: Rng, level: number) => Question> = { oruntu, matris, farkli, analoji, sayma, kup, ayna, dondurme, parca, hafiza, katlama, gizli, yol };
+const GEN: Record<Category, (r: Rng, level: number) => Question> = { oruntu, matris, farkli, analoji, sayma, kup, ayna, dondurme, parca, hafiza, katlama, gizli, yol, terazi, meyve, makine };
 
 export function makeQuestion(cat: Category, level: number, r: Rng): Question {
   return GEN[cat](r, Math.min(LEVELS, Math.max(1, level)));
@@ -881,8 +1160,8 @@ export const practiceStars = (correct: number) => (correct >= 8 ? 3 : correct >=
 
 export type ExamKind = 'mini' | 'buyuk';
 export const EXAMS: Record<ExamKind, { title: string; count: number; perCat: number; levels: number[]; seconds: number; desc: string }> = {
-  mini: { title: 'Mini Deneme', count: 26, perCat: 2, levels: [1, 3], seconds: 50, desc: '26 soru · her türden 2 soru · kolay ve orta' },
-  buyuk: { title: 'Büyük Deneme', count: 52, perCat: 4, levels: [1, 2, 3, 5], seconds: 60, desc: '52 soru · her türden 4 soru · kolaydan uzmana' },
+  mini: { title: 'Mini Deneme', count: CATEGORIES.length * 2, perCat: 2, levels: [1, 3], seconds: 50, desc: `${CATEGORIES.length * 2} soru · her türden 2 soru · kolay ve orta` },
+  buyuk: { title: 'Büyük Deneme', count: CATEGORIES.length * 4, perCat: 4, levels: [1, 2, 3, 5], seconds: 60, desc: `${CATEGORIES.length * 4} soru · her türden 4 soru · kolaydan uzmana` },
 };
 /** Deneme: her türden eşit sayıda soru, kolaydan zora sıralı (gerçek sınav gibi) */
 export function examSet(kind: ExamKind, seed = Date.now()): Question[] {
